@@ -10,18 +10,17 @@
   </p>
 
   <p>
-    <a href="https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app"><img src="https://img.shields.io/badge/Abrir%20MichiAula-App%20en%20vivo-c95d7a?style=for-the-badge" alt="Abrir MichiAula en vivo" /></a>
-    &nbsp;
-    <a href="#descargar-para-iphone"><img src="https://img.shields.io/badge/Instalar%20en-iPhone%20(Safari)-ad6177?style=for-the-badge&logo=apple&logoColor=white" alt="Instalar en iPhone" /></a>
-    &nbsp;
-    <a href="#descargar-para-android"><img src="https://img.shields.io/badge/Instalar%20en-Android%20(Chrome)-347a54?style=for-the-badge&logo=android&logoColor=white" alt="Instalar en Android" /></a>
+    <a href="https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app"><img src="https://img.shields.io/badge/Descargar%20aquí-MichiApp-c95d7a?style=for-the-badge" alt="Descargar aquí MichiApp" /></a>
   </p>
 
   <p>
+    <a href="#descargar-para-iphone"><img src="https://img.shields.io/badge/Opción%20iPhone-Safari-ad6177?style=flat-square&logo=apple&logoColor=white" alt="Opción iPhone" /></a>
+    &nbsp;
+    <a href="#descargar-para-android"><img src="https://img.shields.io/badge/Opción%20Android-Chrome-347a54?style=flat-square&logo=android&logoColor=white" alt="Opción Android" /></a>
+    &nbsp;
     <img src="https://img.shields.io/badge/Offline-Funciona%20sin%20internet-536ba0?style=flat-square" alt="Funciona sin internet" />
+    &nbsp;
     <img src="https://img.shields.io/badge/Años-2027%20·%202028%20·%202029%20·%202030%2B-b07c29?style=flat-square" alt="Archivo multi-año" />
-    <img src="https://img.shields.io/badge/React-19%20%2B%20TypeScript-332329?style=flat-square" alt="React 19 y TypeScript" />
-    <img src="https://img.shields.io/badge/Licencia-MIT-7f766d?style=flat-square" alt="Licencia MIT" />
   </p>
 
   <br />
@@ -32,29 +31,27 @@
 
 ---
 
-## Descargar para iPhone y Android
+## Descargar aquí MichiApp
 
-> **Importante:** GitHub solo guarda el código fuente del proyecto (no tiene un archivo `.ipa` ni `.apk` para descargar). Para abrir e instalar **MichiAula** directamente en el celular, entra al enlace web de la aplicación:
->
-> **Abrir la aplicación aquí:** [https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app)
+Pulsa el enlace para abrir e instalar **MichiApp** en tu celular (no necesitas App Store ni Play Store):
 
-Una vez abierta, **MichiAula** se instala en segundos con el ícono del gatito en tu pantalla de inicio, abre en pantalla completa y guarda tus datos y archivos PDF en el teléfono para funcionar **sin conexión**.
+- **[Descargar aquí MichiApp](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app)**
+
+Funciona en pantalla completa, con el ícono del gatito en tu inicio, y guarda tus datos y planificaciones PDF en el teléfono para usarlos **sin internet**.
 
 ### Descargar para iPhone
 
-1. Abre [https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app) en **Safari** (importante: usa Safari, no otro navegador).
+1. Toca **[Descargar aquí MichiApp](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app)** y ábrelo en **Safari**.
 2. Toca el botón **Compartir** en la barra inferior (cuadrado con flecha hacia arriba).
-3. Desliza hacia abajo y elige **Agregar a la pantalla de inicio**.
-4. Toca **Agregar** en la esquina superior derecha. ¡Listo! Verás el ícono del gatito con mochila en tu iPhone.
+3. Elige **Agregar a la pantalla de inicio** y confirma con **Agregar**.
 
 ### Descargar para Android
 
-1. Abre [https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app) en **Google Chrome**.
+1. Toca **[Descargar aquí MichiApp](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app)** y ábrelo en **Google Chrome**.
 2. Toca el menú de los tres puntos (**⋮**) arriba a la derecha.
-3. Elige **Instalar aplicación** (o **Agregar a la pantalla principal**).
-4. Confirma tocando **Instalar**. Aparecerá como una app más en tu cajón de aplicaciones e inicio.
+3. Elige **Instalar aplicación** (o **Agregar a la pantalla principal**) y confirma con **Instalar**.
 
-> **Consejo:** también puedes tocar el botón **Instalar MichiAula** dentro de *Herramientas y temas* en la propia app para ver esta guía o lanzar la instalación automática en Android.
+> **Consejo:** también puedes tocar el botón **Instalar MichiAula** dentro de *Herramientas y temas* en la propia app para ver esta guía o lanzar la instalación directa en Android.
 
 ---
 
