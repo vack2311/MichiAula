@@ -10,9 +10,11 @@
   </p>
 
   <p>
-    <a href="#descargar-para-iphone"><img src="https://img.shields.io/badge/Descargar%20para-iPhone%20(Safari)-ad6177?style=for-the-badge&logo=apple&logoColor=white" alt="Descargar para iPhone" /></a>
+    <a href="https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app"><img src="https://img.shields.io/badge/Abrir%20MichiAula-App%20en%20vivo-c95d7a?style=for-the-badge" alt="Abrir MichiAula en vivo" /></a>
     &nbsp;
-    <a href="#descargar-para-android"><img src="https://img.shields.io/badge/Descargar%20para-Android%20(Chrome)-347a54?style=for-the-badge&logo=android&logoColor=white" alt="Descargar para Android" /></a>
+    <a href="#descargar-para-iphone"><img src="https://img.shields.io/badge/Instalar%20en-iPhone%20(Safari)-ad6177?style=for-the-badge&logo=apple&logoColor=white" alt="Instalar en iPhone" /></a>
+    &nbsp;
+    <a href="#descargar-para-android"><img src="https://img.shields.io/badge/Instalar%20en-Android%20(Chrome)-347a54?style=for-the-badge&logo=android&logoColor=white" alt="Instalar en Android" /></a>
   </p>
 
   <p>
@@ -32,18 +34,22 @@
 
 ## Descargar para iPhone y Android
 
-**MichiAula** es una aplicación web instalable (**PWA**). Se instala en segundos desde el navegador con el ícono del gatito en tu pantalla de inicio, abre en pantalla completa y guarda tus datos y archivos PDF en el teléfono para funcionar **sin conexión**.
+> **Importante:** GitHub solo guarda el código fuente del proyecto (no tiene un archivo `.ipa` ni `.apk` para descargar). Para abrir e instalar **MichiAula** directamente en el celular, entra al enlace web de la aplicación:
+>
+> **Abrir la aplicación aquí:** [https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app)
+
+Una vez abierta, **MichiAula** se instala en segundos con el ícono del gatito en tu pantalla de inicio, abre en pantalla completa y guarda tus datos y archivos PDF en el teléfono para funcionar **sin conexión**.
 
 ### Descargar para iPhone
 
-1. Abre el enlace publicado de **MichiAula** en **Safari** (importante: usa Safari, no otro navegador).
+1. Abre [https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app) en **Safari** (importante: usa Safari, no otro navegador).
 2. Toca el botón **Compartir** en la barra inferior (cuadrado con flecha hacia arriba).
 3. Desliza hacia abajo y elige **Agregar a la pantalla de inicio**.
 4. Toca **Agregar** en la esquina superior derecha. ¡Listo! Verás el ícono del gatito con mochila en tu iPhone.
 
 ### Descargar para Android
 
-1. Abre el enlace publicado de **MichiAula** en **Google Chrome**.
+1. Abre [https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app) en **Google Chrome**.
 2. Toca el menú de los tres puntos (**⋮**) arriba a la derecha.
 3. Elige **Instalar aplicación** (o **Agregar a la pantalla principal**).
 4. Confirma tocando **Instalar**. Aparecerá como una app más en tu cajón de aplicaciones e inicio.
