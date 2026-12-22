@@ -27,6 +27,8 @@ interface ToolsViewProps {
   data: ClassroomData;
   theme: ThemeMode;
   onChangeTheme: (theme: ThemeMode) => void;
+  previewMode?: 'iphone' | 'android' | 'full';
+  onChangePreviewMode?: (mode: 'iphone' | 'android' | 'full') => void;
   onSwitchYear: (year: string) => void;
   onAddYear: (year: string) => void;
   onUpdateClassroomMeta: (patch: {
@@ -49,6 +51,8 @@ export function ToolsView({
   data,
   theme,
   onChangeTheme,
+  previewMode = 'full',
+  onChangePreviewMode,
   onSwitchYear,
   onAddYear,
   onUpdateClassroomMeta,
@@ -294,6 +298,34 @@ export function ToolsView({
         </div>
 
         <PWAInstallButton />
+
+        {onChangePreviewMode && (
+          <div className="hidden space-y-1.5 border-t border-[var(--border-hairline)] pt-3 sm:block">
+            <span className="block text-xs font-medium text-[var(--text-secondary)]">
+              Modo de visualización
+            </span>
+            <div className="grid grid-cols-3 gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-1">
+              {([
+                { id: 'full', label: 'Web / PC' },
+                { id: 'android', label: 'Android' },
+                { id: 'iphone', label: 'iPhone' },
+              ] as const).map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => onChangePreviewMode(opt.id)}
+                  className={`min-h-[36px] rounded-xl text-xs font-semibold transition-colors ${
+                    previewMode === opt.id
+                      ? 'bg-[var(--bg-surface)] text-[var(--text-primary)] shadow-sm'
+                      : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+                  }`}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
 
         {onReplaySplash && (
           <button

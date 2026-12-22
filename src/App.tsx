@@ -92,7 +92,7 @@ export default function App() {
   const [newYearInput, setNewYearInput] = useState('');
   const [openBulkSignal, setOpenBulkSignal] = useState(0);
   const [showSplash, setShowSplash] = useState(true);
-  const [previewMode, setPreviewMode] = useState<PreviewMode>('iphone');
+  const [previewMode, setPreviewMode] = useState<PreviewMode>('full');
   const [clock, setClock] = useState<string>(getFormattedClock);
   const [toast, setToast] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
@@ -1019,6 +1019,11 @@ export default function App() {
           onChangeTheme={setTheme}
           onSwitchYear={handleSwitchYear}
           onAddYear={handleAddYear}
+          previewMode={previewMode}
+          onChangePreviewMode={(mode) => {
+            setToolsOpen(false);
+            setPreviewMode(mode);
+          }}
           onUpdateClassroomMeta={(patch) =>
             setStore((prev) => {
               const nextTeacher = patch.teacherName !== undefined ? patch.teacherName : prev.teacherName;
@@ -1123,58 +1128,56 @@ export default function App() {
           : 'h-dvh w-full'
       }
     >
-      {/* Floating minimal controls for desktop preview only */}
-      <div className="no-print hidden flex-wrap items-center justify-center gap-2 sm:flex">
-        <div className="inline-flex items-center gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 shadow-sm">
+      {/* Floating preview switcher shown only when previewing inside phone frame */}
+      {isFramed && (
+        <div className="no-print hidden flex-wrap items-center justify-center gap-2 sm:flex">
+          <div className="inline-flex items-center gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-1 shadow-sm">
+            <button
+              type="button"
+              onClick={() => setPreviewMode('full')}
+              className="inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold text-[var(--text-secondary)] hover:text-[var(--text-primary)]"
+            >
+              <Maximize2 className="h-3.5 w-3.5" />
+              <span>Web / PC</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewMode('iphone')}
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                previewMode === 'iphone'
+                  ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              <span>iPhone</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => setPreviewMode('android')}
+              className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
+                previewMode === 'android'
+                  ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
+                  : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
+              }`}
+            >
+              <Smartphone className="h-3.5 w-3.5" />
+              <span>Android</span>
+            </button>
+          </div>
+
+          <ThemeSwitcher theme={theme} onChange={setTheme} compact />
+
           <button
             type="button"
-            onClick={() => setPreviewMode('iphone')}
-            className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
-              previewMode === 'iphone'
-                ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
+            onClick={() => setShowSplash(true)}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] shadow-sm hover:bg-[var(--bg-subtle)]"
           >
-            <Smartphone className="h-3.5 w-3.5" />
-            <span>iPhone</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setPreviewMode('android')}
-            className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
-              previewMode === 'android'
-                ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Smartphone className="h-3.5 w-3.5" />
-            <span>Android</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setPreviewMode('full')}
-            className={`inline-flex min-h-[34px] items-center gap-1.5 rounded-xl px-3 text-xs font-semibold transition-colors ${
-              previewMode === 'full'
-                ? 'bg-[var(--accent)] text-[var(--accent-fg)]'
-                : 'text-[var(--text-secondary)] hover:text-[var(--text-primary)]'
-            }`}
-          >
-            <Maximize2 className="h-3.5 w-3.5" />
-            <span>Completa</span>
+            <RotateCcw className="h-3.5 w-3.5 text-[var(--accent)]" />
+            <span>Ver carga</span>
           </button>
         </div>
-
-        <ThemeSwitcher theme={theme} onChange={setTheme} compact />
-
-        <button
-          type="button"
-          onClick={() => setShowSplash(true)}
-          className="inline-flex min-h-[42px] items-center gap-1.5 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-3 text-xs font-semibold text-[var(--text-primary)] shadow-sm hover:bg-[var(--bg-subtle)]"
-        >
-          <RotateCcw className="h-3.5 w-3.5 text-[var(--accent)]" />
-          <span>Ver carga</span>
-        </button>
-      </div>
+      )}
 
       {isFramed ? (
         <>

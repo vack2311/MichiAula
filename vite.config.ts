@@ -18,7 +18,7 @@ export default defineConfig(() => {
           name: 'MichiAula — Cuaderno de Preescolar',
           short_name: 'MichiAula',
           description:
-            'Cuaderno de preescolar para iPhone y Android con gatitos, años escolares archivados, asistencia diaria, notas por tarea y planificaciones PDF.',
+            'Cuaderno web de preescolar con gatitos, años escolares archivados, asistencia diaria, notas por tarea y planificaciones PDF.',
           theme_color: '#FAF2F4',
           background_color: '#FAF2F4',
           display: 'standalone',
