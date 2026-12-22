@@ -1,0 +1,6 @@
+{
+  "name": "MichiAula",
+  "description": "Cuaderno escolar de preescolar para iPhone con temática de gatitos: lista de estudiantes con comentarios, pase de lista diario con escaneo de foto, resumen mensual, tareas enlazadas y planificaciones en PDF.",
+  "requestFramePermissions": ["camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
