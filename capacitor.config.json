@@ -1,0 +1,11 @@
+{
+  "appId": "com.michiaula.app",
+  "appName": "MichiAula",
+  "webDir": "dist",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#FAF1F4"
+  }
+}

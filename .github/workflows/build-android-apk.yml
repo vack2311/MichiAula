@@ -1,0 +1,96 @@
+name: Compilar APK de Android
+
+on:
+  push:
+    branches:
+      - main
+      - master
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Configurar Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Configurar Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Instalar dependencias web
+        run: npm install --legacy-peer-deps
+
+      - name: Compilar aplicación web (dist)
+        run: npm run build
+
+      - name: Preparar Capacitor Android
+        run: |
+          npm install --no-save @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+          npx cap add android
+          npx cap sync android
+
+      - name: Aplicar ícono de gatito con mochila a la APK
+        run: |
+          set -e
+          sudo apt-get update -qq && sudo apt-get install -y -qq imagemagick || true
+          SRC="public/pwa-512x512.png"
+          FG="public/pwa-maskable-512x512.png"
+          if [ -f "$SRC" ]; then
+            for spec in "mdpi:48" "hdpi:72" "xhdpi:96" "xxhdpi:144" "xxxhdpi:192"; do
+              DENSITY="${spec%%:*}"
+              SIZE="${spec##*:}"
+              DIR="android/app/src/main/res/mipmap-${DENSITY}"
+              mkdir -p "$DIR"
+              if command -v convert >/dev/null 2>&1; then
+                convert "$SRC" -resize "${SIZE}x${SIZE}" "$DIR/ic_launcher.png"
+                convert "$SRC" -resize "${SIZE}x${SIZE}" "$DIR/ic_launcher_round.png"
+                convert "$FG" -resize "${SIZE}x${SIZE}" "$DIR/ic_launcher_foreground.png"
+              else
+                cp "$SRC" "$DIR/ic_launcher.png"
+                cp "$SRC" "$DIR/ic_launcher_round.png"
+                cp "$FG" "$DIR/ic_launcher_foreground.png"
+              fi
+            done
+          fi
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          rm -f android/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml
+
+      - name: Compilar APK de depuración instalable
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Preparar archivo MichiApp-Android.apk
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk MichiApp-Android.apk
+
+      - name: Guardar APK en Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: MichiApp-Android
+          path: MichiApp-Android.apk
+
+      - name: Publicar APK en GitHub Releases
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: MichiApp para Android (APK)
+          body: |
+            Descarga **MichiApp-Android.apk** e instálalo directamente en tu teléfono Android (permite instalar apps de fuentes desconocidas cuando te lo pida).
+          files: MichiApp-Android.apk
+          prerelease: false
+          make_latest: true

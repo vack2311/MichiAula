@@ -5,22 +5,22 @@
   <h1>MichiAula</h1>
 
   <p>
-    <strong>Cuaderno escolar de preescolar para iPhone y Android</strong><br />
+    <strong>Cuaderno escolar de preescolar para Android (APK) e iPhone</strong><br />
     Archivo de por vida por año escolar (2027, 2028, 2029, 2030+), 12 gatitos personalizables, notas por tarea, calendario gatuno y planificaciones PDF sin internet.
   </p>
 
   <p>
-    <a href="https://ai.studio/apps/5ba0de47-6ad0-4920-aef5-bc90b218b767"><img src="https://img.shields.io/badge/Descargar%20aquí-MichiApp-c95d7a?style=for-the-badge" alt="Descargar aquí MichiApp" /></a>
+    <a href="../../releases/latest"><img src="https://img.shields.io/badge/Descargar%20APK-Android%20(MichiApp)-347a54?style=for-the-badge&logo=android&logoColor=white" alt="Descargar APK para Android" /></a>
+    &nbsp;
+    <a href="#descargar-para-iphone"><img src="https://img.shields.io/badge/Opción%20iPhone-Safari-ad6177?style=for-the-badge&logo=apple&logoColor=white" alt="Instalar en iPhone" /></a>
   </p>
 
   <p>
-    <a href="#descargar-para-iphone"><img src="https://img.shields.io/badge/Opción%20iPhone-Safari-ad6177?style=flat-square&logo=apple&logoColor=white" alt="Opción iPhone" /></a>
-    &nbsp;
-    <a href="#descargar-para-android"><img src="https://img.shields.io/badge/Opción%20Android-Chrome-347a54?style=flat-square&logo=android&logoColor=white" alt="Opción Android" /></a>
-    &nbsp;
     <img src="https://img.shields.io/badge/Offline-Funciona%20sin%20internet-536ba0?style=flat-square" alt="Funciona sin internet" />
     &nbsp;
     <img src="https://img.shields.io/badge/Años-2027%20·%202028%20·%202029%20·%202030%2B-b07c29?style=flat-square" alt="Archivo multi-año" />
+    &nbsp;
+    <img src="https://img.shields.io/badge/Licencia-MIT-7f766d?style=flat-square" alt="Licencia MIT" />
   </p>
 
   <br />
@@ -33,25 +33,27 @@
 
 ## Descargar aquí MichiApp
 
-Pulsa el enlace para abrir e instalar **MichiApp** en tu celular (no necesitas App Store ni Play Store):
+### Para Android (archivo APK directo)
 
-- **[Descargar aquí MichiApp](https://ai.studio/apps/5ba0de47-6ad0-4920-aef5-bc90b218b767)**
+Este repositorio **compila automáticamente el archivo `.apk`** usando GitHub Actions cada vez que subes cambios:
 
-Funciona en pantalla completa, con el ícono del gatito en tu inicio, y guarda tus datos y planificaciones PDF en el teléfono para usarlos **sin internet**.
+1. Entra a la pestaña **Releases** de este repositorio (o pulsa el botón verde **Descargar APK** arriba).
+2. Descarga el archivo **`MichiApp-Android.apk`**.
+3. Ábrelo en tu Android y permite *Instalar aplicaciones desconocidas* si te lo solicita. ¡Listo!
+
+> **¿No aparece todavía el Release?** Abre la pestaña **Actions** en GitHub → elige **Compilar APK de Android** → espera 3–4 minutos a que termine en verde (o pulsa **Run workflow**). La APK quedará lista tanto en **Releases** como en **Artifacts**.
+
+*(Nota: dentro de la APK funcionan sin internet los alumnos, 12 gatitos + accesorios, todos los años escolares, asistencia, resúmenes, calendario, tareas, notas, PDFs y herramientas. El escaneo automático por foto requiere un servidor web con clave de Gemini).*
 
 ### Descargar para iPhone
 
-1. Toca **[Descargar aquí MichiApp](https://ai.studio/apps/5ba0de47-6ad0-4920-aef5-bc90b218b767)** y ábrelo en **Safari**.
-2. Toca el botón **Compartir** en la barra inferior (cuadrado con flecha hacia arriba).
-3. Elige **Agregar a la pantalla de inicio** y confirma con **Agregar**.
+Apple **no permite instalar archivos `.apk`** en iPhone (solo funciona en Android). Para tener **MichiApp** en iPhone en pantalla completa, **sin ninguna página de AI Studio**, tienes la opción web instalable (PWA):
 
-### Descargar para Android
+1. Publica este mismo repositorio en **Vercel** o **Netlify** (gratis, en 2 minutos, queda con un enlace limpio tipo `michiapp.vercel.app`).
+2. Abre ese enlace limpio en **Safari** en el iPhone.
+3. Toca **Compartir** → **Agregar a la pantalla de inicio** → **Agregar**.
 
-1. Toca **[Descargar aquí MichiApp](https://ai.studio/apps/5ba0de47-6ad0-4920-aef5-bc90b218b767)** y ábrelo en **Google Chrome**.
-2. Toca el menú de los tres puntos (**⋮**) arriba a la derecha.
-3. Elige **Instalar aplicación** (o **Agregar a la pantalla principal**) y confirma con **Instalar**.
-
-> **Consejo:** también puedes tocar el botón **Instalar MichiAula** dentro de *Herramientas y temas* en la propia app para ver esta guía o lanzar la instalación directa en Android.
+Verás el ícono del gatito con mochila en el inicio del iPhone y abrirá a pantalla completa igual que una app nativa.
 
 ---
 
@@ -83,51 +85,16 @@ Funciona en pantalla completa, con el ícono del gatito en tu inicio, y guarda t
 ## Desarrollo local
 
 ```bash
-# 1. Instalar dependencias
 npm install
-
-# 2. Configurar variables de entorno
 cp .env.example .env
-# Agrega tu GEMINI_API_KEY en .env para habilitar el escaneo de listas desde foto
-
-# 3. Iniciar servidor de desarrollo
 npm run dev
 ```
 
-Disponible en `http://localhost:3000`.
-
-### Compilar y ejecutar en producción
+Compilar para producción:
 
 ```bash
 npm run build
 npm start
-```
-
----
-
-## Variables de entorno
-
-| Variable | Uso |
-| :--- | :--- |
-| `GEMINI_API_KEY` | Requerida en el servidor para `POST /api/transcribe-roster` (transcripción de fotos de listas de estudiantes). |
-| `PORT` | Puerto del servidor Node.js (por defecto `3000`). |
-
----
-
-## Estructura del proyecto
-
-```text
-├── public/                 # Íconos PNG de la PWA (iPhone / Android) y favicon
-├── src/
-│   ├── assets/images/      # 12 gatitos en acuarela, portada y logo con mochilita
-│   ├── components/         # Vistas, personalizador de gatitos, calendario, PDF y splash
-│   ├── lib/                # Almacenamiento multi-año, IndexedDB (PDFs), fechas y PWA
-│   ├── types.ts            # Tipos TypeScript del cuaderno escolar
-│   ├── index.css           # Temas (Blanco / Rosado con orejitas / Negro) y fuentes
-│   └── App.tsx             # Shell principal con vista iPhone, Android y Completa
-├── server.ts               # Servidor Express + transcripción de listas con Gemini
-├── vite.config.ts          # Configuración Vite + Service Worker PWA
-└── README.md
 ```
 
 ---
