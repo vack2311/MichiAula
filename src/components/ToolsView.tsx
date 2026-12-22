@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import {
+  Archive,
   Clock,
   Download,
   Plus,
@@ -9,22 +10,25 @@ import {
 } from 'lucide-react';
 import {
   ClassroomData,
+  MultiYearStore,
   ScheduleBlock,
   Student,
   TeacherNote,
   ThemeMode,
 } from '../types';
-import { downloadTextFile } from '../lib/storage';
+import { downloadTextFile, formatTeacherDisplayName, getSortedYears } from '../lib/storage';
 import { formatShortTimestamp } from '../lib/dates';
 import { KittenAvatar } from './KittenAvatar';
 import { ThemeSwitcher } from './ThemeSwitcher';
 import { PWAInstallButton } from './PWAInstallButton';
-import { formatTeacherDisplayName } from '../lib/storage';
 
 interface ToolsViewProps {
+  store: MultiYearStore;
   data: ClassroomData;
   theme: ThemeMode;
   onChangeTheme: (theme: ThemeMode) => void;
+  onSwitchYear: (year: string) => void;
+  onAddYear: (year: string) => void;
   onUpdateClassroomMeta: (patch: {
     classroomName?: string;
     teacherName?: string;
@@ -34,25 +38,32 @@ interface ToolsViewProps {
   onDeleteSchedule: (id: string) => void;
   onAddNote: (note: Omit<TeacherNote, 'id' | 'updatedAt'>) => void;
   onDeleteNote: (id: string) => void;
+  onImportFullStore: (store: MultiYearStore) => void;
   onImportBackup: (data: ClassroomData) => void;
   onReplaySplash?: () => void;
   onOpenProfile?: () => void;
 }
 
 export function ToolsView({
+  store,
   data,
   theme,
   onChangeTheme,
+  onSwitchYear,
+  onAddYear,
   onUpdateClassroomMeta,
   onAddSchedule,
   onDeleteSchedule,
   onAddNote,
   onDeleteNote,
+  onImportFullStore,
   onImportBackup,
   onReplaySplash,
   onOpenProfile,
 }: ToolsViewProps) {
   const backupInputRef = useRef<HTMLInputElement>(null);
+
+  const [newYearInput, setNewYearInput] = useState('');
 
   // Random kitten student picker
   const [picked, setPicked] = useState<Student | null>(null);
@@ -68,6 +79,8 @@ export function ToolsView({
   const [noteContent, setNoteContent] = useState('');
 
   const [backupMessage, setBackupMessage] = useState<string | null>(null);
+
+  const sortedYears = getSortedYears(store);
 
   const handlePickRandom = () => {
     if (data.students.length === 0 || picking) return;
@@ -85,25 +98,47 @@ export function ToolsView({
   };
 
   const handleExportBackup = () => {
-    const json = JSON.stringify(data, null, 2);
+    const json = JSON.stringify(store, null, 2);
     const stamp = new Date().toISOString().slice(0, 10);
-    downloadTextFile(`michiau-respaldo-${stamp}.json`, json, 'application/json');
-    setBackupMessage('Respaldo descargado (los PDF se guardan en el dispositivo).');
+    downloadTextFile(`michiau-respaldo-todos-los-anos-${stamp}.json`, json, 'application/json');
+    setBackupMessage('Respaldo completo descargado con todos tus años (los PDF se guardan en el dispositivo).');
   };
 
   const handleImportFile = async (file: File | undefined) => {
     if (!file) return;
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as ClassroomData;
+      const parsed = JSON.parse(text) as Partial<MultiYearStore & ClassroomData>;
+      if (parsed && parsed.years && typeof parsed.years === 'object') {
+        const keys = Object.keys(parsed.years);
+        if (keys.length === 0) throw new Error('Archivo vacío');
+        onImportFullStore({
+          version: 1,
+          activeYear: parsed.activeYear && parsed.years[parsed.activeYear] ? parsed.activeYear : keys.sort()[0],
+          years: parsed.years,
+          profile: parsed.profile,
+          teacherName: parsed.teacherName || 'Maestra',
+          teachersDayDate: parsed.teachersDayDate || '05-15',
+        });
+        setBackupMessage(`Respaldo restaurado (${keys.length} años escolares).`);
+        return;
+      }
       if (!parsed || !Array.isArray(parsed.students)) {
         throw new Error('Archivo no válido');
       }
-      onImportBackup(parsed);
-      setBackupMessage('Datos restaurados correctamente.');
+      onImportBackup(parsed as ClassroomData);
+      setBackupMessage('Datos del año restaurados correctamente.');
     } catch {
       setBackupMessage('No se pudo importar el archivo. Verifica que sea un respaldo JSON de MichiAula.');
     }
+  };
+
+  const handleCreateYear = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = newYearInput.trim();
+    if (!/^\d{4}$/.test(cleaned)) return;
+    onAddYear(cleaned);
+    setNewYearInput('');
   };
 
   return (
@@ -146,7 +181,82 @@ export function ToolsView({
         </button>
       )}
 
-      {/* Themes + iPhone install */}
+      {/* Lifetime Multi-Year Archive Section */}
+      <section
+        className="space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
+        style={{ boxShadow: 'var(--shadow-card)' }}
+      >
+        <div className="flex items-start gap-3">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--accent-soft)] text-[var(--accent)]">
+            <Archive className="h-5 w-5" />
+          </div>
+          <div>
+            <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
+              Años escolares (archivo de por vida)
+            </h2>
+            <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
+              Cada año guarda por separado sus alumnos, asistencia, tareas, notas, eventos y planes PDF.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-2 gap-2">
+          {sortedYears.map((yr) => {
+            const arc = store.years[yr];
+            const active = store.activeYear === yr;
+            const daysSaved = Object.keys(arc.savedLists || {}).length;
+            return (
+              <button
+                key={yr}
+                type="button"
+                onClick={() => onSwitchYear(yr)}
+                className={`rounded-2xl border p-3 text-left transition-all ${
+                  active
+                    ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]'
+                    : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)]/70 hover:bg-[var(--bg-subtle)]'
+                }`}
+              >
+                <div className="flex items-center justify-between">
+                  <span className="font-display tabular-nums text-lg font-bold text-[var(--text-primary)]">
+                    {yr}
+                  </span>
+                  {active && (
+                    <span className="text-[10px] font-bold text-[var(--accent)]">Activo</span>
+                  )}
+                </div>
+                <p className="mt-1 tabular-nums text-[11px] text-[var(--text-secondary)]">
+                  {arc.students.length} alum. · {arc.tasks.length} tareas
+                </p>
+                <p className="tabular-nums text-[10px] text-[var(--text-muted)]">
+                  {daysSaved} listas · {arc.plans.length} PDF
+                </p>
+              </button>
+            );
+          })}
+        </div>
+
+        <form onSubmit={handleCreateYear} className="flex items-center gap-2 border-t border-[var(--border-hairline)] pt-3">
+          <input
+            type="number"
+            min="2020"
+            max="2100"
+            value={newYearInput}
+            onChange={(e) => setNewYearInput(e.target.value)}
+            placeholder="Agregar otro año (ej. 2031)"
+            className="min-h-[42px] flex-1 rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm tabular-nums text-[var(--text-primary)]"
+          />
+          <button
+            type="submit"
+            disabled={!/^\d{4}$/.test(newYearInput.trim())}
+            className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-3.5 text-xs font-semibold text-[var(--accent-fg)] disabled:opacity-45"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Crear año</span>
+          </button>
+        </form>
+      </section>
+
+      {/* Themes + iPhone/Android install */}
       <section
         className="space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5"
         style={{ boxShadow: 'var(--shadow-card)' }}
@@ -156,15 +266,15 @@ export function ToolsView({
             Apariencia
           </h2>
           <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Elige entre blanco cálido, rosado pastel calmado o negro suave.
+            Elige entre blanco cálido, rosado pastel (con orejitas y patitas) o negro suave.
           </p>
         </div>
 
         <ThemeSwitcher theme={theme} onChange={onChangeTheme} />
 
-        <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-hairline)] pt-4 @2xl:grid-cols-3">
+        <div className="grid grid-cols-1 gap-3 border-t border-[var(--border-hairline)] pt-4 @2xl:grid-cols-2">
           <label className="block space-y-1 text-xs font-medium text-[var(--text-secondary)]">
-            <span>Nombre del grupo</span>
+            <span>Nombre del grupo ({store.activeYear})</span>
             <input
               type="text"
               value={data.classroomName}
@@ -181,46 +291,37 @@ export function ToolsView({
               className="min-h-[42px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
             />
           </label>
-          <label className="block space-y-1 text-xs font-medium text-[var(--text-secondary)]">
-            <span>Año lectivo</span>
-            <input
-              type="text"
-              value={data.schoolYear}
-              onChange={(e) => onUpdateClassroomMeta({ schoolYear: e.target.value })}
-              className="tabular-nums min-h-[42px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
-            />
-          </label>
         </div>
 
-        <PWAInstallButton variant="card" />
+        <PWAInstallButton />
 
         {onReplaySplash && (
           <button
             type="button"
             onClick={onReplaySplash}
-            className="flex min-h-[44px] w-full items-center justify-center rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
+            className="min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
           >
-            Ver pantalla de carga MichiAula
+            Ver pantalla de carga de MichiAula
           </button>
         )}
       </section>
 
-      <div className="grid grid-cols-1 gap-5 @2xl:grid-cols-2">
-        {/* Random student kitten picker */}
-        <section className="flex flex-col justify-between gap-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
+      {/* Random Student Picker & Quick Notes */}
+      <div className="grid grid-cols-1 gap-4 @2xl:grid-cols-2">
+        <section className="flex flex-col justify-between space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
           <div>
             <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
-              ¿Quién participa ahora?
+              ¿Quién participa hoy?
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-              Sortea un estudiante al azar para canciones, cuentos o ayudar en clase.
+              Elige un gatito al azar para cuentos, ayudante del día o canciones.
             </p>
           </div>
 
           <div className="flex flex-col items-center gap-3 rounded-2xl bg-[var(--bg-subtle)] px-4 py-6 text-center">
             {picked ? (
               <>
-                <KittenAvatar avatar={picked.avatar} alt={picked.name} size="xl" />
+                <KittenAvatar avatar={picked.avatar} accessories={picked.accessories} alt={picked.name} size="xl" />
                 <div>
                   <p className="font-display text-xl font-semibold text-[var(--text-primary)]">
                     {picked.name}
@@ -242,21 +343,21 @@ export function ToolsView({
             type="button"
             disabled={data.students.length === 0 || picking}
             onClick={handlePickRandom}
-            className="inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-50"
+            className="inline-flex min-h-[46px] w-full items-center justify-center gap-2 rounded-2xl bg-[var(--accent)] px-4 text-sm font-semibold text-[var(--accent-fg)] disabled:opacity-50"
           >
             <Shuffle className="h-4 w-4" />
-            <span>{picking ? 'Eligiendo…' : 'Elegir al azar'}</span>
+            <span>{picking ? 'Eligiendo…' : 'Elegir estudiante'}</span>
           </button>
         </section>
 
-        {/* Quick Notes */}
+        {/* Teacher quick notes */}
         <section className="space-y-4 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
           <div>
             <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
-              Notas rápidas
+              Notas rápidas ({store.activeYear})
             </h2>
             <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-              Recordatorios de materiales, reuniones o avisos de la semana.
+              Recordatorios de materiales, reuniones o ideas para la clase.
             </p>
           </div>
 
@@ -277,7 +378,7 @@ export function ToolsView({
               type="text"
               value={noteTitle}
               onChange={(e) => setNoteTitle(e.target.value)}
-              placeholder="Título breve"
+              placeholder="Título breve…"
               className="min-h-[42px] w-full rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
             />
             <textarea
@@ -289,27 +390,30 @@ export function ToolsView({
             />
             <button
               type="submit"
-              className="inline-flex min-h-[42px] items-center gap-1.5 rounded-xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)]"
+              className="inline-flex min-h-[40px] items-center gap-1.5 rounded-xl bg-[var(--bg-subtle)] px-3.5 text-xs font-semibold text-[var(--text-primary)] hover:bg-[var(--bg-hover)]"
             >
               <Plus className="h-3.5 w-3.5" />
               <span>Guardar nota</span>
             </button>
           </form>
 
-          <div className="divide-y divide-[var(--border-hairline)] rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)]">
+          <div className="space-y-2">
             {data.notes.length === 0 ? (
-              <p className="p-4 text-center text-xs text-[var(--text-secondary)]">Sin notas guardadas.</p>
+              <p className="text-xs text-[var(--text-muted)]">Sin notas todavía.</p>
             ) : (
               data.notes.map((n) => (
-                <div key={n.id} className="flex items-start justify-between gap-2 p-3">
-                  <div className="min-w-0">
-                    <p className="text-sm font-semibold text-[var(--text-primary)]">{n.title}</p>
+                <div
+                  key={n.id}
+                  className="flex items-start justify-between gap-2 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-subtle)] p-3"
+                >
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-semibold text-[var(--text-primary)]">{n.title}</p>
                     {n.content && (
-                      <p className="mt-0.5 text-xs leading-relaxed text-[var(--text-secondary)]">
+                      <p className="mt-0.5 whitespace-pre-wrap text-xs text-[var(--text-secondary)]">
                         {n.content}
                       </p>
                     )}
-                    <p className="mt-1 tabular-nums text-[10px] text-[var(--text-muted)]">
+                    <p className="mt-1 text-[11px] tabular-nums text-[var(--text-muted)]">
                       {formatShortTimestamp(n.updatedAt)}
                     </p>
                   </div>
@@ -317,9 +421,9 @@ export function ToolsView({
                     type="button"
                     onClick={() => onDeleteNote(n.id)}
                     aria-label="Eliminar nota"
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-[var(--text-muted)] hover:text-[var(--absent-fg)]"
+                    className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[var(--text-muted)] hover:text-[var(--absent-fg)]"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-3.5 w-3.5" />
                   </button>
                 </div>
               ))
@@ -416,10 +520,10 @@ export function ToolsView({
       <section className="space-y-3 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-5">
         <div>
           <h2 className="font-display text-lg font-semibold text-[var(--text-primary)]">
-            Respaldo de datos
+            Respaldo de todos los años
           </h2>
           <p className="mt-0.5 text-xs text-[var(--text-secondary)]">
-            Guarda una copia de tus estudiantes, asistencia, comentarios y tareas en tu teléfono o iCloud.
+            Guarda una copia completa con todos tus años escolares ({sortedYears.join(', ')}) en tu teléfono o iCloud/Drive.
           </p>
         </div>
 

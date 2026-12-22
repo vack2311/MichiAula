@@ -247,6 +247,69 @@ html.dark {
   background-size: 76px 76px;
 }
 
+/* Extra calm pastel kitten paw pattern ONLY when Rosado pastel theme is active */
+html[data-theme="pink"] .paw-canvas-bg {
+  background-image:
+    radial-gradient(circle at 14px 14px, color-mix(in srgb, var(--accent) 16%, transparent) 3.6px, transparent 4px),
+    radial-gradient(circle at 7px 6px, color-mix(in srgb, var(--accent) 14%, transparent) 2px, transparent 2.3px),
+    radial-gradient(circle at 14px 4px, color-mix(in srgb, var(--accent) 14%, transparent) 2px, transparent 2.3px),
+    radial-gradient(circle at 21px 6px, color-mix(in srgb, var(--accent) 14%, transparent) 2px, transparent 2.3px),
+    radial-gradient(circle at 50px 44px, color-mix(in srgb, var(--accent) 13%, transparent) 3.5px, transparent 3.9px),
+    radial-gradient(circle at 43px 36px, color-mix(in srgb, var(--accent) 12%, transparent) 1.9px, transparent 2.2px),
+    radial-gradient(circle at 50px 34px, color-mix(in srgb, var(--accent) 12%, transparent) 1.9px, transparent 2.2px),
+    radial-gradient(circle at 57px 36px, color-mix(in srgb, var(--accent) 12%, transparent) 1.9px, transparent 2.2px),
+    radial-gradient(circle at 28px 60px, color-mix(in srgb, #e59ab0 18%, transparent) 2.2px, transparent 2.6px);
+  background-size: 72px 72px;
+}
+
+/* Extra kitten ears, whiskers & floating paws shown ONLY in Rosado pastel theme */
+.pink-only-decor {
+  display: none;
+}
+
+html[data-theme="pink"] .pink-only-decor {
+  display: block;
+}
+
+html[data-theme="pink"] .pink-only-flex {
+  display: flex;
+}
+
+.pink-only-flex {
+  display: none;
+}
+
+html[data-theme="pink"] .pink-card-ears {
+  position: relative;
+}
+
+html[data-theme="pink"] .pink-card-ears::before,
+html[data-theme="pink"] .pink-card-ears::after {
+  content: "";
+  position: absolute;
+  top: -7px;
+  width: 14px;
+  height: 12px;
+  background: var(--bg-surface);
+  border-top: 1.5px solid var(--border-strong);
+  border-left: 1.5px solid var(--border-strong);
+  border-radius: 3px 0 0 0;
+  z-index: 0;
+  pointer-events: none;
+}
+
+html[data-theme="pink"] .pink-card-ears::before {
+  left: 22px;
+  transform: rotate(35deg) skew(8deg, 8deg);
+  box-shadow: inset 3px 3px 0 0 color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
+html[data-theme="pink"] .pink-card-ears::after {
+  right: 22px;
+  transform: rotate(55deg) skew(8deg, 8deg);
+  box-shadow: inset 3px 3px 0 0 color-mix(in srgb, var(--accent) 26%, transparent);
+}
+
 /* Clean hidden scrollbar inside iPhone mockup viewport */
 .iphone-scroll {
   scrollbar-width: none;

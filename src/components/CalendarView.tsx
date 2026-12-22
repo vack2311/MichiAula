@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Cake,
   CalendarPlus,
   ChevronLeft,
   ChevronRight,
+  Heart,
   Trash2,
 } from 'lucide-react';
 import {
@@ -21,12 +22,16 @@ import {
   shiftMonthKey,
   toDateKey,
 } from '../lib/dates';
-import { KITTEN_AVATARS, pickKittenAvatar } from '../lib/kittens';
+import { getMonthlyKitten, pickKittenAvatar } from '../lib/kittens';
+import { TEACHERS_DAY_PRESETS } from '../lib/storage';
 import { KittenAvatar } from './KittenAvatar';
 import { KittenEarCorner, PawDivider, PawPrint } from './KittenDecorations';
 import { BottomSheet } from './BottomSheet';
 
 interface CalendarViewProps {
+  activeYear: string;
+  teachersDayDate: string; // MM-DD
+  onChangeTeachersDay: (mmdd: string) => void;
   students: Student[];
   attendance: AttendanceMap;
   tasks: LinkedTask[];
@@ -48,15 +53,61 @@ const EVENT_TYPE_META: Record<
   recordatorio: { label: 'Recordatorio', color: 'var(--late-fg)', bg: 'var(--late-bg)' },
 };
 
-const MONTH_PHRASES = [
-  'Un mes lleno de ronroneos y aprendizaje',
-  'Pequeñas patitas dejando grandes huellas',
-  'Crayones listos y corazones curiosos',
-  'Juegos, cuentos y muchos gatitos',
-  'Aprendiendo juntos con mucha ternura',
-];
+/**
+ * Tiny illustrated cat-face sticker SVG used to decorate the calendar number grid itself.
+ */
+function MiniCatSticker({
+  className = 'h-3.5 w-3.5',
+  fill = 'currentColor',
+}: {
+  className?: string;
+  fill?: string;
+}) {
+  return (
+    <svg viewBox="0 0 28 24" className={className} aria-hidden="true">
+      <path
+        d="M4 12 L6 3 L11.5 8.5 Q14 7.8 16.5 8.5 L22 3 L24 12 C24.5 18 20 22 14 22 C8 22 3.5 18 4 12 Z"
+        fill={fill}
+      />
+      <circle cx="10.2" cy="13.5" r="1.4" fill="var(--bg-surface)" />
+      <circle cx="17.8" cy="13.5" r="1.4" fill="var(--bg-surface)" />
+      <path d="M12.6 16.2 L15.4 16.2 L14 17.8 Z" fill="#E17C96" />
+    </svg>
+  );
+}
+
+/**
+ * Crisp little cat ears perched on the top corners of the day cell on special days.
+ */
+function TinyDayEars({ active }: { active: boolean }) {
+  return (
+    <svg
+      viewBox="0 0 40 8"
+      className="pointer-events-none absolute -top-[4px] left-1/2 h-[7px] w-[30px] -translate-x-1/2"
+      aria-hidden="true"
+    >
+      <path
+        d="M3 8 L8 1 L15 7 Z"
+        fill={active ? 'var(--accent)' : 'var(--accent-soft)'}
+        stroke={active ? 'var(--accent)' : 'var(--border-strong)'}
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M25 7 L32 1 L37 8 Z"
+        fill={active ? 'var(--accent)' : 'var(--accent-soft)'}
+        stroke={active ? 'var(--accent)' : 'var(--border-strong)'}
+        strokeWidth="1.2"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
 export function CalendarView({
+  activeYear,
+  teachersDayDate,
+  onChangeTeachersDay,
   students,
   attendance,
   tasks,
@@ -66,39 +117,64 @@ export function CalendarView({
   onJumpToAttendance,
 }: CalendarViewProps) {
   const todayKey = getTodayKey();
-  const [monthKey, setMonthKey] = useState(() => getMonthKey(new Date()));
-  const [selectedDate, setSelectedDate] = useState(todayKey);
+  const [monthKey, setMonthKey] = useState(() => {
+    const now = new Date();
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    return `${activeYear}-${mm}`;
+  });
+  const [selectedDate, setSelectedDate] = useState(() => {
+    const now = new Date();
+    if (String(now.getFullYear()) === activeYear) return todayKey;
+    const mm = String(now.getMonth() + 1).padStart(2, '0');
+    return `${activeYear}-${mm}-01`;
+  });
   const [showAdd, setShowAdd] = useState(false);
+  const [showTeachersDaySheet, setShowTeachersDaySheet] = useState(false);
 
   const [evTitle, setEvTitle] = useState('');
   const [evType, setEvType] = useState<CalendarEventType>('actividad');
   const [evTime, setEvTime] = useState('09:00');
   const [evNote, setEvNote] = useState('');
 
-  const [yearNum, monthNum] = monthKey.split('-').map(Number);
-  const monthKitten = KITTEN_AVATARS[(monthNum - 1) % KITTEN_AVATARS.length];
-  const monthPhrase = MONTH_PHRASES[(monthNum - 1) % MONTH_PHRASES.length];
+  // Keep calendar synced when teacher switches between 2027, 2028, 2029, 2030, etc.
+  useEffect(() => {
+    setMonthKey((prev) => {
+      const mm = prev.split('-')[1] || '01';
+      return `${activeYear}-${mm}`;
+    });
+    setSelectedDate((prev) => {
+      const parts = prev.split('-');
+      const mm = parts[1] || '01';
+      const dd = parts[2] || '01';
+      const maxDay = new Date(Number(activeYear), Number(mm), 0).getDate();
+      const clampedDay = String(Math.min(Number(dd) || 1, maxDay)).padStart(2, '0');
+      return `${activeYear}-${mm}-${clampedDay}`;
+    });
+  }, [activeYear]);
 
-  // Build Monday-first grid cells for the selected month
+  const [yearNum, monthNum] = monthKey.split('-').map(Number);
+  const monthKitten = getMonthlyKitten(monthNum);
+
   const gridCells = useMemo(() => {
     const first = new Date(yearNum, monthNum - 1, 1);
     const lastDay = new Date(yearNum, monthNum, 0).getDate();
     const startOffset = (first.getDay() + 6) % 7; // Monday = 0, Sunday = 6
 
-    const cells: Array<{ dateKey: string; dayNum: number } | null> = [];
+    const cells: Array<{ dateKey: string; dayNum: number; colIdx: number } | null> = [];
     for (let i = 0; i < startOffset; i++) {
       cells.push(null);
     }
     for (let d = 1; d <= lastDay; d++) {
+      const colIdx = (startOffset + d - 1) % 7;
       cells.push({
         dateKey: toDateKey(new Date(yearNum, monthNum - 1, d)),
         dayNum: d,
+        colIdx,
       });
     }
     return cells;
   }, [yearNum, monthNum]);
 
-  // Birthdays lookup by MM-DD
   const birthdaysByMonthDay = useMemo(() => {
     const map: Record<string, Student[]> = {};
     students.forEach((st) => {
@@ -130,6 +206,7 @@ export function CalendarView({
   }, [tasks]);
 
   const selectedBirthdays = birthdaysByMonthDay[selectedDate.slice(5)] || [];
+  const selectedIsTeachersDay = selectedDate.slice(5) === teachersDayDate;
   const selectedEvents = eventsByDate[selectedDate] || [];
   const selectedTasks = tasksByDate[selectedDate] || [];
   const selectedAttendance = attendance[selectedDate] || {};
@@ -137,6 +214,12 @@ export function CalendarView({
     (a) => a.status === 'present' || a.status === 'late'
   ).length;
   const selectedRecordedCount = Object.keys(selectedAttendance).length;
+
+  const handleJumpToTeachersDay = () => {
+    const [mm] = teachersDayDate.split('-');
+    setMonthKey(`${activeYear}-${mm}`);
+    setSelectedDate(`${activeYear}-${teachersDayDate}`);
+  };
 
   const handleSubmitEvent = (e: React.FormEvent) => {
     e.preventDefault();
@@ -155,29 +238,38 @@ export function CalendarView({
 
   return (
     <div className="space-y-4 animate-fade-soft">
-      {/* Decorated Kitten Calendar Banner */}
+      {/* Decorated Monthly Kitten Banner */}
       <div className="relative pt-4">
         <KittenEarCorner className="absolute right-5 top-0 h-8 w-20" />
         <section
-          className="relative overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4"
+          className="pink-card-ears relative overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4"
           style={{ boxShadow: 'var(--shadow-card)' }}
         >
           <div className="flex items-center gap-3.5">
-            <KittenAvatar
-              avatar={monthKitten.id}
-              alt={`Gatito del mes: ${monthKitten.label}`}
-              size="lg"
-              className="animate-kitten-bob"
-            />
+            <div
+              className="rounded-2xl p-1.5"
+              style={{ backgroundColor: monthKitten.tint }}
+            >
+              <KittenAvatar
+                avatar={monthKitten.avatar}
+                accessories={monthKitten.accessories}
+                alt={`Gatito del mes: ${monthKitten.name}`}
+                size="lg"
+                className="animate-kitten-bob border-white/70 shadow-sm"
+              />
+            </div>
             <div className="min-w-0 flex-1">
-              <div className="flex items-center gap-1.5 text-[11px] font-medium text-[var(--accent)]">
-                <PawPrint className="h-3 w-3" />
-                <span>Calendario gatuno</span>
+              <div className="flex items-center gap-1.5 text-[11px] font-semibold text-[var(--accent)]">
+                <PawPrint className="h-3 w-3 shrink-0" />
+                <span className="truncate">{monthKitten.seasonTag}</span>
               </div>
               <h1 className="font-display text-2xl font-semibold leading-tight text-[var(--text-primary)]">
                 {formatMonthLabel(monthKey)}
               </h1>
-              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{monthPhrase}</p>
+              <p className="mt-0.5 text-[11px] font-semibold text-[var(--text-primary)]/80">
+                {monthKitten.name}
+              </p>
+              <p className="mt-0.5 text-xs text-[var(--text-secondary)]">{monthKitten.phrase}</p>
             </div>
           </div>
 
@@ -223,110 +315,223 @@ export function CalendarView({
         </section>
       </div>
 
-      {/* Calendar Month Grid */}
-      <section
-        className="rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 sm:p-4"
-        style={{ boxShadow: 'var(--shadow-card)' }}
-      >
-        <div className="mb-2 grid grid-cols-7 text-center text-[11px] font-semibold text-[var(--text-secondary)]">
-          {WEEKDAYS.map((day) => (
-            <div key={day} className="py-1">
-              {day}
-            </div>
-          ))}
+      {/* Decorated Calendar Month Numbers Grid (Lun–Dom · 1..31) */}
+      <div className="relative pt-2.5">
+        {/* Cute pastel cat ears perched right on the numbers grid card */}
+        <KittenEarCorner className="absolute left-5 -top-1 h-6 w-16 opacity-90" />
+        <div
+          className="pointer-events-none absolute -top-2 right-5 z-10 flex items-center gap-1 rounded-full border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-2 py-0.5 shadow-xs"
+          aria-hidden="true"
+        >
+          <PawPrint className="h-2.5 w-2.5 -rotate-12 text-[var(--accent)]" />
+          <span className="text-[10px] font-semibold text-[var(--accent)]">
+            {yearNum}
+          </span>
+          <PawPrint className="h-2.5 w-2.5 rotate-12 text-[var(--accent)]" />
         </div>
 
-        <div className="grid grid-cols-7 gap-1">
-          {gridCells.map((cell, idx) => {
-            if (!cell) {
-              return <div key={`empty-${idx}`} className="h-12 sm:h-14" />;
-            }
-            const isSelected = cell.dateKey === selectedDate;
-            const isToday = cell.dateKey === todayKey;
-            const hasBirthday = Boolean(birthdaysByMonthDay[cell.dateKey.slice(5)]?.length);
-            const hasEvents = Boolean(eventsByDate[cell.dateKey]?.length);
-            const hasTasks = Boolean(tasksByDate[cell.dateKey]?.length);
-            const hasAttendance = Boolean(Object.keys(attendance[cell.dateKey] || {}).length);
-
-            return (
-              <button
-                key={cell.dateKey}
-                type="button"
-                onClick={() => setSelectedDate(cell.dateKey)}
-                className={`relative flex h-12 flex-col items-center justify-center rounded-2xl border transition-all sm:h-14 ${
-                  isSelected
-                    ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
-                    : isToday
-                    ? 'border-[var(--accent)]/60 bg-[var(--accent-soft)] text-[var(--text-primary)]'
-                    : 'border-transparent bg-[var(--bg-subtle)]/55 text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
-                }`}
-              >
-                <span className="tabular-nums text-xs font-semibold leading-none sm:text-sm">
-                  {cell.dayNum}
-                </span>
-
-                {/* Tiny kitten birthday icon or clean indicator dots */}
-                <div className="mt-1.5 flex items-center justify-center gap-0.5">
-                  {hasBirthday && (
-                    <Cake
-                      className="h-2.5 w-2.5"
-                      style={{ color: isSelected ? '#ffffff' : 'var(--absent-solid)' }}
-                    />
-                  )}
-                  {hasEvents && (
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: isSelected ? '#ffffff' : 'var(--accent)' }}
-                    />
-                  )}
-                  {hasTasks && (
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: isSelected ? '#ffe8b0' : 'var(--late-solid)' }}
-                    />
-                  )}
-                  {hasAttendance && (
-                    <span
-                      className="h-1.5 w-1.5 rounded-full"
-                      style={{ backgroundColor: isSelected ? '#bbf0cf' : 'var(--present-solid)' }}
-                    />
-                  )}
+        <section
+          className="paw-canvas-bg relative overflow-hidden rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-3 sm:p-4"
+          style={{
+            backgroundColor: 'var(--bg-surface)',
+            backgroundBlendMode: 'soft-light',
+            boxShadow: 'var(--shadow-card)',
+          }}
+        >
+          {/* Decorative Lun–Dom strip with mini kitten heads on weekends */}
+          <div className="mb-2.5 grid grid-cols-7 gap-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--accent-soft)]/60 p-1 text-center">
+            {WEEKDAYS.map((day, i) => {
+              const isWeekend = i >= 5;
+              return (
+                <div
+                  key={day}
+                  className={`flex flex-col items-center justify-center rounded-xl py-1 text-[10.5px] font-bold ${
+                    isWeekend ? 'text-[var(--accent)]' : 'text-[var(--text-primary)]'
+                  }`}
+                >
+                  <MiniCatSticker
+                    className={`mb-0.5 h-3 w-3.5 ${
+                      isWeekend ? 'opacity-90' : 'opacity-45'
+                    }`}
+                    fill={isWeekend ? 'var(--accent)' : 'var(--text-secondary)'}
+                  />
+                  <span>{day}</span>
                 </div>
-              </button>
-            );
-          })}
-        </div>
+              );
+            })}
+          </div>
 
-        {/* Clean legend */}
-        <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-t border-[var(--border-hairline)] pt-2.5 text-[11px] text-[var(--text-secondary)]">
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--present-solid)' }} />
-            Lista
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
-            Evento
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--late-solid)' }} />
-            Tarea
-          </span>
-          <span className="inline-flex items-center gap-1">
-            <Cake className="h-3 w-3" style={{ color: 'var(--absent-solid)' }} />
-            Cumple
-          </span>
-        </div>
-      </section>
+          {/* Numbers Grid 1..31 with kitten paw accents, birthdays & red heart for Día del Maestro */}
+          <div className="grid grid-cols-7 gap-1.5">
+            {gridCells.map((cell, idx) => {
+              if (!cell) {
+                return (
+                  <div
+                    key={`empty-${idx}`}
+                    className="flex h-[54px] items-center justify-center rounded-2xl opacity-20 sm:h-[60px]"
+                    aria-hidden="true"
+                  >
+                    <PawPrint className="h-3.5 w-3.5 -rotate-12 text-[var(--accent)]" />
+                  </div>
+                );
+              }
+              const isSelected = cell.dateKey === selectedDate;
+              const isToday = cell.dateKey === todayKey;
+              const isWeekend = cell.colIdx >= 5;
+              const isFirstOfMonth = cell.dayNum === 1;
+              const isTeachersDay = cell.dateKey.slice(5) === teachersDayDate;
+              const hasBirthday = Boolean(birthdaysByMonthDay[cell.dateKey.slice(5)]?.length);
+              const hasEvents = Boolean(eventsByDate[cell.dateKey]?.length);
+              const hasTasks = Boolean(tasksByDate[cell.dateKey]?.length);
+              const hasAttendance = Boolean(Object.keys(attendance[cell.dateKey] || {}).length);
+
+              const showSpecialEars = isSelected || isToday || isTeachersDay || hasBirthday;
+
+              return (
+                <button
+                  key={cell.dateKey}
+                  type="button"
+                  onClick={() => setSelectedDate(cell.dateKey)}
+                  aria-label={`${cell.dayNum}${isTeachersDay ? ' · Día del Maestro' : ''}${hasBirthday ? ' · Cumpleaños' : ''}`}
+                  className={`relative flex h-[54px] flex-col items-center justify-between rounded-2xl border px-0.5 py-1.5 transition-all sm:h-[60px] ${
+                    isSelected
+                      ? 'border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-fg)] shadow-sm'
+                      : isTeachersDay
+                      ? 'border-[#E11D48]/55 bg-[#FFF1F2] text-[#9F1239]'
+                      : isToday
+                      ? 'border-[var(--accent)]/65 bg-[var(--accent-soft)] text-[var(--text-primary)]'
+                      : isWeekend
+                      ? 'border-[var(--border-hairline)]/60 bg-[var(--accent-soft)]/35 text-[var(--text-primary)] hover:bg-[var(--accent-soft)]/60'
+                      : 'border-[var(--border-hairline)]/45 bg-[var(--bg-subtle)]/50 text-[var(--text-primary)] hover:bg-[var(--bg-subtle)]'
+                  }`}
+                >
+                  {showSpecialEars && <TinyDayEars active={isSelected} />}
+
+                  {/* Soft decorative paw watermark inside quiet weekdays */}
+                  {!isTeachersDay && !hasBirthday && !hasEvents && !hasTasks && !hasAttendance && (
+                    <PawPrint
+                      className={`pointer-events-none absolute bottom-1 right-1 h-2.5 w-2.5 rotate-12 ${
+                        isSelected
+                          ? 'text-white/30'
+                          : isFirstOfMonth
+                          ? 'text-[var(--accent)]/55'
+                          : 'text-[var(--accent)]/20'
+                      }`}
+                    />
+                  )}
+
+                  {/* Top mini badge row: cute kitten on day 1, red heart on Día del Maestro */}
+                  <div className="flex w-full items-center justify-center">
+                    <span className="tabular-nums text-[12.5px] font-bold leading-none sm:text-sm">
+                      {cell.dayNum}
+                    </span>
+                  </div>
+
+                  {/* Center/bottom cute indicators */}
+                  <div className="flex min-h-[14px] items-center justify-center gap-0.5">
+                    {isTeachersDay && (
+                      <Heart
+                        className="h-3.5 w-3.5 fill-[#E11D48] text-[#E11D48] drop-shadow-[0_1px_1px_rgba(225,29,72,0.2)]"
+                        aria-label="Día del Maestro"
+                      />
+                    )}
+                    {hasBirthday && (
+                      <Cake
+                        className="h-3 w-3"
+                        style={{ color: isSelected ? '#ffffff' : 'var(--absent-solid)' }}
+                      />
+                    )}
+                    {hasEvents && (
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: isSelected ? '#ffffff' : 'var(--accent)' }}
+                      />
+                    )}
+                    {hasTasks && (
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: isSelected ? '#ffe8b0' : 'var(--late-solid)' }}
+                      />
+                    )}
+                    {hasAttendance && (
+                      <span
+                        className="h-1.5 w-1.5 rounded-full"
+                        style={{ backgroundColor: isSelected ? '#bbf0cf' : 'var(--present-solid)' }}
+                      />
+                    )}
+                    {!isTeachersDay &&
+                      !hasBirthday &&
+                      !hasEvents &&
+                      !hasTasks &&
+                      !hasAttendance &&
+                      isFirstOfMonth && (
+                        <MiniCatSticker
+                          className="h-2.5 w-3"
+                          fill={isSelected ? '#ffffff' : 'var(--accent)'}
+                        />
+                      )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Cute peeking kitten row tucked under the grid */}
+          <div className="mt-3 flex items-center justify-between border-t border-[var(--border-hairline)] pt-2.5">
+            <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[10.5px] text-[var(--text-secondary)]">
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--present-solid)' }} />
+                Lista
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--accent)' }} />
+                Evento
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: 'var(--late-solid)' }} />
+                Tarea
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Cake className="h-3 w-3" style={{ color: 'var(--absent-solid)' }} />
+                Cumple
+              </span>
+              <button
+                type="button"
+                onClick={handleJumpToTeachersDay}
+                className="inline-flex items-center gap-1 font-semibold text-[#BE123C] hover:underline"
+              >
+                <Heart className="h-3 w-3 fill-[#E11D48] text-[#E11D48]" />
+                <span>Día del Maestro</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-2 flex items-center justify-between rounded-2xl bg-[var(--accent-soft)]/50 px-3 py-1.5">
+            <div className="flex items-center -space-x-1.5">
+              <KittenAvatar avatar={monthKitten.avatar} accessories={monthKitten.accessories} alt="" size="xs" className="h-6 w-6 ring-2 ring-[var(--bg-surface)]" />
+              <KittenAvatar avatar="white" alt="" size="xs" className="h-6 w-6 ring-2 ring-[var(--bg-surface)]" />
+              <KittenAvatar avatar="calico" alt="" size="xs" className="h-6 w-6 ring-2 ring-[var(--bg-surface)]" />
+            </div>
+            <button
+              type="button"
+              onClick={() => setShowTeachersDaySheet(true)}
+              className="text-[11px] font-semibold text-[var(--accent)] hover:underline"
+            >
+              Cambiar fecha Día del Maestro
+            </button>
+          </div>
+        </section>
+      </div>
 
       <PawDivider label="Día seleccionado" />
 
       {/* Selected Day Card */}
       <section
-        className="space-y-3.5 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4"
+        className="pink-card-ears space-y-3.5 rounded-3xl border border-[var(--border-hairline)] bg-[var(--bg-surface)] p-4"
         style={{ boxShadow: 'var(--shadow-card)' }}
       >
         <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5 min-w-0">
+          <div className="flex min-w-0 items-center gap-2.5">
             <KittenAvatar
               avatar={pickKittenAvatar(Number(selectedDate.slice(-2)))}
               alt=""
@@ -353,6 +558,23 @@ export function CalendarView({
           </button>
         </div>
 
+        {/* Special Día del Maestro Red Heart Celebration Card */}
+        {selectedIsTeachersDay && (
+          <div className="flex items-center gap-3 rounded-2xl border border-[#E11D48]/35 bg-[#FFF1F2] p-3.5 text-[#9F1239]">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-white shadow-xs">
+              <Heart className="h-6 w-6 fill-[#E11D48] text-[#E11D48]" />
+            </div>
+            <div className="min-w-0 flex-1">
+              <p className="font-display text-base font-bold leading-tight">
+                ¡Feliz Día del Maestro!
+              </p>
+              <p className="mt-0.5 text-xs leading-snug opacity-85">
+                Gracias por enseñar con tanta paciencia, cariño y corazón cada día.
+              </p>
+            </div>
+          </div>
+        )}
+
         {/* Birthdays */}
         {selectedBirthdays.length > 0 && (
           <div className="rounded-2xl border border-[var(--border-hairline)] bg-[var(--accent-soft)] p-3">
@@ -363,7 +585,7 @@ export function CalendarView({
             <div className="mt-2 space-y-1.5">
               {selectedBirthdays.map((st) => (
                 <div key={st.id} className="flex items-center gap-2">
-                  <KittenAvatar avatar={st.avatar} alt={st.name} size="xs" />
+                  <KittenAvatar avatar={st.avatar} accessories={st.accessories} alt={st.name} size="xs" />
                   <span className="text-sm font-medium text-[var(--text-primary)]">{st.name}</span>
                 </div>
               ))}
@@ -422,7 +644,8 @@ export function CalendarView({
           </div>
         )}
 
-        {selectedBirthdays.length === 0 &&
+        {!selectedIsTeachersDay &&
+          selectedBirthdays.length === 0 &&
           selectedEvents.length === 0 &&
           selectedTasks.length === 0 && (
             <div className="flex flex-col items-center gap-2 rounded-2xl bg-[var(--bg-subtle)] px-4 py-5 text-center">
@@ -497,6 +720,64 @@ export function CalendarView({
             Guardar en calendario
           </button>
         </form>
+      </BottomSheet>
+
+      {/* Configure Día del Maestro Date Sheet */}
+      <BottomSheet
+        open={showTeachersDaySheet}
+        onClose={() => setShowTeachersDaySheet(false)}
+        title="Fecha del Día del Maestro"
+        subtitle="El corazoncito rojo aparecerá en esa fecha cada año"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 gap-1.5">
+            {TEACHERS_DAY_PRESETS.map((preset) => {
+              const active = teachersDayDate === preset.date;
+              return (
+                <button
+                  key={preset.date}
+                  type="button"
+                  onClick={() => {
+                    onChangeTeachersDay(preset.date);
+                    const [mm] = preset.date.split('-');
+                    setMonthKey(`${activeYear}-${mm}`);
+                    setSelectedDate(`${activeYear}-${preset.date}`);
+                    setShowTeachersDaySheet(false);
+                  }}
+                  className={`flex min-h-[44px] items-center justify-between rounded-2xl border px-3.5 text-left text-xs font-semibold transition-colors ${
+                    active
+                      ? 'border-[#E11D48] bg-[#FFF1F2] text-[#9F1239]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)] text-[var(--text-primary)] hover:bg-[var(--bg-hover)]'
+                  }`}
+                >
+                  <span>{preset.label}</span>
+                  <Heart
+                    className={`h-4 w-4 ${
+                      active ? 'fill-[#E11D48] text-[#E11D48]' : 'text-[var(--text-muted)]'
+                    }`}
+                  />
+                </button>
+              );
+            })}
+          </div>
+
+          <label className="block space-y-1 border-t border-[var(--border-hairline)] pt-3 text-xs font-medium text-[var(--text-secondary)]">
+            <span>O elige otra fecha exacta (mes y día)</span>
+            <input
+              type="date"
+              value={`${activeYear}-${teachersDayDate}`}
+              onChange={(e) => {
+                if (!e.target.value) return;
+                const mmdd = e.target.value.slice(5);
+                onChangeTeachersDay(mmdd);
+                const [mm] = mmdd.split('-');
+                setMonthKey(`${activeYear}-${mm}`);
+                setSelectedDate(`${activeYear}-${mmdd}`);
+              }}
+              className="min-h-[44px] w-full rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3 text-sm text-[var(--text-primary)]"
+            />
+          </label>
+        </div>
       </BottomSheet>
     </div>
   );

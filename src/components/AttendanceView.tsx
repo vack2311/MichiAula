@@ -500,7 +500,7 @@ export function AttendanceView({
                 Agrega tu lista real de estudiantes
               </h3>
               <p className="mx-auto mt-1.5 max-w-xs text-xs leading-relaxed text-[var(--text-secondary)]">
-                No hay nombres de ejemplo. Tómale una foto a tu hoja (Fernando, Fernanda, Mario, María, Julián…) y aparecerán listos para pasar lista y escribir comentarios.
+                Tómale una foto a tu hoja o agrega nombres en Alumnos para empezar a pasar lista y escribir comentarios.
               </p>
               <div className="mt-4 flex flex-col gap-2">
                 <button
@@ -542,7 +542,7 @@ export function AttendanceView({
                     <div key={student.id} className="space-y-2.5 p-3.5">
                       <div className="flex flex-col gap-2.5 @2xl:flex-row @2xl:items-center @2xl:justify-between">
                         <div className="flex min-w-0 items-center gap-3">
-                          <KittenAvatar avatar={student.avatar} alt={student.name} size="md" />
+                          <KittenAvatar avatar={student.avatar} accessories={student.accessories} alt={student.name} size="md" />
                           <div className="min-w-0 flex-1">
                             <p className="truncate text-[15px] font-semibold text-[var(--text-primary)]">
                               {student.name}
@@ -801,7 +801,7 @@ export function AttendanceView({
                 return (
                   <div key={`${item.dateKey}-${item.student.id}`} className="p-3.5">
                     <div className="flex items-start gap-3">
-                      <KittenAvatar avatar={item.student.avatar} alt={item.student.name} size="sm" />
+                      <KittenAvatar avatar={item.student.avatar} accessories={item.student.accessories} alt={item.student.name} size="sm" />
                       <div className="min-w-0 flex-1">
                         <div className="flex items-center justify-between gap-2">
                           <p className="truncate text-sm font-semibold text-[var(--text-primary)]">
@@ -928,7 +928,7 @@ export function AttendanceView({
                       >
                         <td className="sticky left-0 z-10 bg-[var(--bg-surface)] px-4 py-3 group-hover:bg-[var(--bg-subtle)]">
                           <div className="flex items-center gap-2.5">
-                            <KittenAvatar avatar={row.student.avatar} alt={row.student.name} size="xs" />
+                            <KittenAvatar avatar={row.student.avatar} accessories={row.student.accessories} alt={row.student.name} size="xs" />
                             <span className="max-w-[155px] truncate font-medium text-[var(--text-primary)]">
                               {row.student.name}
                             </span>
@@ -1025,7 +1025,7 @@ export function AttendanceView({
         {detailStudent && (
           <div className="space-y-4">
             <div className="flex items-center gap-3">
-              <KittenAvatar avatar={detailStudent.avatar} alt={detailStudent.name} size="lg" />
+              <KittenAvatar avatar={detailStudent.avatar} accessories={detailStudent.accessories} alt={detailStudent.name} size="lg" />
               <div className="text-sm text-[var(--text-secondary)]">
                 <p className="font-semibold text-[var(--text-primary)]">{detailStudent.group}</p>
                 {(() => {

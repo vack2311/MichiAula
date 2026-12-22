@@ -1,6 +1,28 @@
 export type ThemeMode = 'white' | 'pink' | 'dark';
 
-export type KittenAvatarId = 'white' | 'calico' | 'ginger' | 'black' | 'grey';
+export type KittenAvatarId =
+  | 'white'
+  | 'calico'
+  | 'ginger'
+  | 'black'
+  | 'grey'
+  | 'siamese'
+  | 'tuxedo'
+  | 'cream'
+  | 'blue'
+  | 'ragdoll'
+  | 'cinnamon'
+  | 'spotted';
+
+export type KittenGlassesId = 'none' | 'round' | 'heart' | 'sun' | 'square';
+export type KittenHatId = 'none' | 'party' | 'beret' | 'straw' | 'cap' | 'crown' | 'beanie' | 'grad';
+export type KittenExtraId = 'none' | 'bow' | 'flower' | 'scarf' | 'bowtie';
+
+export interface KittenAccessories {
+  glasses?: KittenGlassesId;
+  hat?: KittenHatId;
+  extra?: KittenExtraId;
+}
 
 export type AttendanceStatus = 'present' | 'absent' | 'late' | 'excused';
 
@@ -29,10 +51,12 @@ export interface Student {
   name: string;
   group: string;
   avatar: KittenAvatarId;
+  accessories?: KittenAccessories;
   birthday?: string; // YYYY-MM-DD or MM-DD
   guardianName?: string;
   guardianPhone?: string;
   allergies?: string;
+  isExample?: boolean;
   comments: StudentComment[];
   createdAt: string;
 }
@@ -48,6 +72,8 @@ export type AttendanceMap = Record<string, Record<string, AttendanceEntry>>;
 export interface LinkedTaskEntry {
   status: TaskStatus;
   note?: string;
+  grade?: string;
+  gradeComment?: string;
 }
 
 export interface LinkedTask {
@@ -55,7 +81,7 @@ export interface LinkedTask {
   title: string;
   description?: string;
   dueDate: string; // YYYY-MM-DD
-  subject: string; // e.g., Arte, Lenguaje, Motricidad, Matemáticas, Música
+  subject: string; // e.g., Español, Arte, Lenguaje, Motricidad, Matemáticas, Música
   createdAt: string;
   // Linked directly to studentId so adding/removing students stays automatically synced
   statuses: Record<string, LinkedTaskEntry>;
@@ -93,6 +119,7 @@ export interface TeacherProfile {
   titlePrefix: string; // e.g., "Lic.", "Prof.", "Mtra.", "Miss", "Tía", "Educ."
   fullName: string;
   avatar: KittenAvatarId;
+  accessories?: KittenAccessories;
   schoolName?: string;
   shift?: 'Mañana' | 'Tarde' | 'Completa';
   motto?: string;
@@ -116,6 +143,29 @@ export interface ClassroomData {
   events: CalendarEvent[];
   schedule: ScheduleBlock[];
   notes: TeacherNote[];
+}
+
+export interface YearArchiveData {
+  year: string; // e.g., "2027", "2028", "2029", "2030"
+  classroomName: string;
+  students: Student[];
+  attendance: AttendanceMap;
+  savedLists: Record<string, SavedListRecord>;
+  tasks: LinkedTask[];
+  plans: PlanDocument[];
+  events: CalendarEvent[];
+  schedule: ScheduleBlock[];
+  notes: TeacherNote[];
+  createdAt: string;
+}
+
+export interface MultiYearStore {
+  version: 1;
+  activeYear: string;
+  years: Record<string, YearArchiveData>;
+  profile?: TeacherProfile;
+  teacherName: string;
+  teachersDayDate: string; // MM-DD (defaults to "05-15", customizable per country)
 }
 
 export type AppTab = 'asistencia' | 'calendario' | 'estudiantes' | 'tareas' | 'planes';

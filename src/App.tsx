@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
+  Archive,
   CalendarCheck,
   CalendarDays,
   CheckSquare,
+  ChevronDown,
   FileText,
   Maximize2,
+  Plus,
   RotateCcw,
   SlidersHorizontal,
   Smartphone,
@@ -17,6 +20,7 @@ import {
   AttendanceStatus,
   CalendarEvent,
   ClassroomData,
+  MultiYearStore,
   Student,
   StudentComment,
   TaskStatus,
@@ -25,12 +29,18 @@ import {
 } from './types';
 import {
   applyThemeToDocument,
+  buildExampleStudents,
+  buildExampleTask,
+  createEmptyYearArchive,
   createId,
   formatTeacherDisplayName,
-  loadClassroomData,
+  getActiveClassroomData,
+  getSortedYears,
+  loadMultiYearStore,
   loadTheme,
-  saveClassroomData,
+  saveMultiYearStore,
   saveTheme,
+  updateActiveYear,
 } from './lib/storage';
 import { deletePlanPdfBlob, savePlanPdfBlob } from './lib/db';
 import { pickKittenAvatar } from './lib/kittens';
@@ -48,6 +58,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { BottomSheet } from './components/BottomSheet';
 import { KittenAvatar } from './components/KittenAvatar';
 import { BrandLogo } from './components/BrandLogo';
+import { PinkThemeHeaderAccent, PinkThemeNavEars } from './components/KittenDecorations';
 
 const NAV_ITEMS: Array<{
   id: AppTab;
@@ -70,13 +81,15 @@ function getFormattedClock(): string {
 }
 
 export default function App() {
-  const [data, setData] = useState<ClassroomData>(() => loadClassroomData());
+  const [store, setStore] = useState<MultiYearStore>(() => loadMultiYearStore());
   const [theme, setTheme] = useState<ThemeMode>(() => loadTheme());
   const [activeTab, setActiveTab] = useState<AppTab>('asistencia');
   const [attendanceJumpDate, setAttendanceJumpDate] = useState<string | undefined>(undefined);
   const [scanOpen, setScanOpen] = useState(false);
   const [toolsOpen, setToolsOpen] = useState(false);
   const [profileOpen, setProfileOpen] = useState(false);
+  const [yearSheetOpen, setYearSheetOpen] = useState(false);
+  const [newYearInput, setNewYearInput] = useState('');
   const [openBulkSignal, setOpenBulkSignal] = useState(0);
   const [showSplash, setShowSplash] = useState(true);
   const [previewMode, setPreviewMode] = useState<PreviewMode>('iphone');
@@ -84,14 +97,17 @@ export default function App() {
   const [toast, setToast] = useState<string | null>(null);
   const isOnline = useOnlineStatus();
 
+  const data: ClassroomData = useMemo(() => getActiveClassroomData(store), [store]);
+  const sortedYears = useMemo(() => getSortedYears(store), [store]);
+
   useEffect(() => {
     applyThemeToDocument(theme);
     saveTheme(theme);
   }, [theme]);
 
   useEffect(() => {
-    saveClassroomData(data);
-  }, [data]);
+    saveMultiYearStore(store);
+  }, [store]);
 
   useEffect(() => {
     const id = window.setInterval(() => setClock(getFormattedClock()), 30000);
@@ -108,6 +124,56 @@ export default function App() {
   const teacherDisplayName = formatTeacherDisplayName(data);
   const hasProfile = Boolean(data.profile?.created && data.profile.fullName.trim());
 
+  // --- Lifetime Multi-Year Archive handlers ---
+  const handleSwitchYear = (year: string) => {
+    setStore((prev) => {
+      if (!prev.years[year]) {
+        return {
+          ...prev,
+          activeYear: year,
+          years: {
+            ...prev.years,
+            [year]: createEmptyYearArchive(year, 'Sala Gatitos'),
+          },
+        };
+      }
+      return { ...prev, activeYear: year };
+    });
+    setYearSheetOpen(false);
+    showToast(`Cambiaste al año escolar ${year}`);
+  };
+
+  const handleAddYear = (year: string) => {
+    const cleaned = year.trim();
+    if (!/^\d{4}$/.test(cleaned)) return;
+    setStore((prev) => {
+      if (prev.years[cleaned]) {
+        return { ...prev, activeYear: cleaned };
+      }
+      const currentSchedule = prev.years[prev.activeYear]?.schedule;
+      const currentClassroom = prev.years[prev.activeYear]?.classroomName || 'Sala Gatitos';
+      return {
+        ...prev,
+        activeYear: cleaned,
+        years: {
+          ...prev.years,
+          [cleaned]: createEmptyYearArchive(cleaned, currentClassroom, currentSchedule),
+        },
+      };
+    });
+    setNewYearInput('');
+    setYearSheetOpen(false);
+    showToast(`Año ${cleaned} creado y listo para guardar`);
+  };
+
+  const handleChangeTeachersDay = (mmdd: string) => {
+    setStore((prev) => ({
+      ...prev,
+      teachersDayDate: mmdd,
+    }));
+    showToast('Fecha del Día del Maestro actualizada');
+  };
+
   // --- Profile handler ---
   const handleSaveProfile = (payload: {
     profile: TeacherProfile;
@@ -117,13 +183,25 @@ export default function App() {
     const display = payload.profile.titlePrefix
       ? `${payload.profile.titlePrefix} ${payload.profile.fullName}`
       : payload.profile.fullName;
-    setData((prev) => ({
-      ...prev,
-      profile: payload.profile,
-      teacherName: display,
-      classroomName: payload.classroomName,
-      schoolYear: payload.schoolYear,
-    }));
+    setStore((prev) => {
+      const targetYear = /^\d{4}$/.test(payload.schoolYear.trim())
+        ? payload.schoolYear.trim()
+        : prev.activeYear;
+      const existing = prev.years[targetYear] || createEmptyYearArchive(targetYear, payload.classroomName);
+      return {
+        ...prev,
+        activeYear: targetYear,
+        profile: payload.profile,
+        teacherName: display,
+        years: {
+          ...prev.years,
+          [targetYear]: {
+            ...existing,
+            classroomName: payload.classroomName,
+          },
+        },
+      };
+    });
     showToast(`¡Bienvenida, ${display}!`);
   };
 
@@ -134,89 +212,88 @@ export default function App() {
     status: AttendanceStatus | null,
     note?: string
   ) => {
-    setData((prev) => {
-      const nextDay = { ...(prev.attendance[dateKey] || {}) };
-      if (status === null) {
-        delete nextDay[studentId];
-      } else {
-        nextDay[studentId] = note !== undefined ? { status, note } : { status };
-      }
-      return {
-        ...prev,
-        attendance: {
-          ...prev.attendance,
-          [dateKey]: nextDay,
-        },
-      };
-    });
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => {
+        const nextDay = { ...(yr.attendance[dateKey] || {}) };
+        if (status === null) {
+          delete nextDay[studentId];
+        } else {
+          nextDay[studentId] = note !== undefined ? { status, note } : { status };
+        }
+        return {
+          ...yr,
+          attendance: { ...yr.attendance, [dateKey]: nextDay },
+        };
+      })
+    );
   };
 
   const handleMarkAllPresent = (dateKey: string) => {
-    setData((prev) => {
-      const nextDay = { ...(prev.attendance[dateKey] || {}) };
-      prev.students.forEach((st) => {
-        nextDay[st.id] = { status: 'present', note: nextDay[st.id]?.note };
-      });
-      return {
-        ...prev,
-        attendance: {
-          ...prev.attendance,
-          [dateKey]: nextDay,
-        },
-      };
-    });
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => {
+        const nextDay = { ...(yr.attendance[dateKey] || {}) };
+        yr.students.forEach((st) => {
+          nextDay[st.id] = { status: 'present', note: nextDay[st.id]?.note };
+        });
+        return {
+          ...yr,
+          attendance: { ...yr.attendance, [dateKey]: nextDay },
+        };
+      })
+    );
     showToast('Todos marcados como presentes');
   };
 
   const handleSaveDailyList = (dateKey: string, markUnmarkedPresent: boolean) => {
-    setData((prev) => {
-      const nextDay = { ...(prev.attendance[dateKey] || {}) };
-      if (markUnmarkedPresent) {
-        prev.students.forEach((st) => {
-          if (!nextDay[st.id]) {
-            nextDay[st.id] = { status: 'present' };
-          }
-        });
-      }
-      return {
-        ...prev,
-        attendance: {
-          ...prev.attendance,
-          [dateKey]: nextDay,
-        },
-        savedLists: {
-          ...prev.savedLists,
-          [dateKey]: { savedAt: new Date().toISOString() },
-        },
-      };
-    });
-    showToast('Lista del día guardada');
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => {
+        const nextDay = { ...(yr.attendance[dateKey] || {}) };
+        if (markUnmarkedPresent) {
+          yr.students.forEach((st) => {
+            if (!nextDay[st.id]) {
+              nextDay[st.id] = { status: 'present' };
+            }
+          });
+        }
+        return {
+          ...yr,
+          attendance: { ...yr.attendance, [dateKey]: nextDay },
+          savedLists: {
+            ...yr.savedLists,
+            [dateKey]: { savedAt: new Date().toISOString() },
+          },
+        };
+      })
+    );
+    showToast(`Lista guardada en ${store.activeYear}`);
   };
 
   const handleBulkAddStudents = (names: string[], groupName: string) => {
     const now = new Date().toISOString();
-    setData((prev) => {
-      const baseIndex = prev.students.length;
-      const added: Student[] = names.map((name, idx) => ({
-        id: createId(`st${idx}`),
-        name,
-        group: groupName || prev.classroomName,
-        avatar: pickKittenAvatar(baseIndex + idx),
-        comments: [],
-        createdAt: now,
-      }));
-      return {
-        ...prev,
-        students: [...prev.students, ...added],
-        tasks: prev.tasks.map((t) => {
-          const nextStatuses = { ...t.statuses };
-          added.forEach((st) => {
-            nextStatuses[st.id] = { status: 'pending' };
-          });
-          return { ...t, statuses: nextStatuses };
-        }),
-      };
-    });
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => {
+        const baseIndex = yr.students.length;
+        const added: Student[] = names.map((name, idx) => ({
+          id: createId(`st${idx}`),
+          name,
+          group: groupName || yr.classroomName,
+          avatar: pickKittenAvatar(baseIndex + idx),
+          comments: [],
+          createdAt: now,
+        }));
+        return {
+          ...yr,
+          students: [...yr.students, ...added],
+          tasks: yr.tasks.map((t) => {
+            const nextStatuses = { ...t.statuses };
+            added.forEach((st) => {
+              nextStatuses[st.id] = { status: 'pending' };
+            });
+            return { ...t, statuses: nextStatuses };
+          }),
+        };
+      })
+    );
     showToast(`${names.length} estudiantes agregados`);
   };
 
@@ -226,18 +303,22 @@ export default function App() {
       ...payload,
       id: createId('ev'),
     };
-    setData((prev) => ({
-      ...prev,
-      events: [...prev.events, created],
-    }));
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => ({
+        ...yr,
+        events: [...yr.events, created],
+      }))
+    );
     showToast('Evento guardado en el calendario');
   };
 
   const handleDeleteEvent = (eventId: string) => {
-    setData((prev) => ({
-      ...prev,
-      events: prev.events.filter((ev) => ev.id !== eventId),
-    }));
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => ({
+        ...yr,
+        events: yr.events.filter((ev) => ev.id !== eventId),
+      }))
+    );
     showToast('Evento eliminado');
   };
 
@@ -249,49 +330,100 @@ export default function App() {
       comments: [],
       createdAt: new Date().toISOString(),
     };
-    setData((prev) => ({
-      ...prev,
-      students: [...prev.students, newStudent],
-      tasks: prev.tasks.map((t) => ({
-        ...t,
-        statuses: {
-          ...t.statuses,
-          [newStudent.id]: { status: 'pending' },
-        },
-      })),
-    }));
-    showToast(`${newStudent.name} agregado a la lista`);
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => ({
+        ...yr,
+        students: [...yr.students, newStudent],
+        tasks: yr.tasks.map((t) => ({
+          ...t,
+          statuses: {
+            ...t.statuses,
+            [newStudent.id]: { status: 'pending' },
+          },
+        })),
+      }))
+    );
+    showToast(`${newStudent.name} agregado a ${store.activeYear}`);
   };
 
   const handleUpdateStudent = (studentId: string, patch: Partial<Student>) => {
-    setData((prev) => ({
-      ...prev,
-      students: prev.students.map((st) =>
-        st.id === studentId ? { ...st, ...patch } : st
-      ),
-    }));
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => ({
+        ...yr,
+        students: yr.students.map((st) =>
+          st.id === studentId ? { ...st, ...patch } : st
+        ),
+      }))
+    );
   };
 
   const handleDeleteStudent = (studentId: string) => {
-    setData((prev) => {
-      const nextAttendance: ClassroomData['attendance'] = {};
-      Object.entries(prev.attendance).forEach(([dateKey, dayMap]) => {
-        const copy = { ...dayMap };
-        delete copy[studentId];
-        nextAttendance[dateKey] = copy;
-      });
-      return {
-        ...prev,
-        students: prev.students.filter((st) => st.id !== studentId),
-        attendance: nextAttendance,
-        tasks: prev.tasks.map((t) => {
-          const nextStatuses = { ...t.statuses };
-          delete nextStatuses[studentId];
-          return { ...t, statuses: nextStatuses };
-        }),
-      };
-    });
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => {
+        const nextAttendance: ClassroomData['attendance'] = {};
+        Object.entries(yr.attendance).forEach(([dateKey, dayMap]) => {
+          const copy = { ...dayMap };
+          delete copy[studentId];
+          nextAttendance[dateKey] = copy;
+        });
+        return {
+          ...yr,
+          students: yr.students.filter((st) => st.id !== studentId),
+          attendance: nextAttendance,
+          tasks: yr.tasks.map((t) => {
+            const nextStatuses = { ...t.statuses };
+            delete nextStatuses[studentId];
+            return { ...t, statuses: nextStatuses };
+          }),
+        };
+      })
+    );
     showToast('Estudiante quitado de la lista');
+  };
+
+  const handleClearExamples = () => {
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => {
+        const exampleIds = new Set(yr.students.filter((s) => s.isExample).map((s) => s.id));
+        const nextAttendance: ClassroomData['attendance'] = {};
+        Object.entries(yr.attendance).forEach(([dateKey, dayMap]) => {
+          const copy = { ...dayMap };
+          exampleIds.forEach((id) => delete copy[id]);
+          nextAttendance[dateKey] = copy;
+        });
+        return {
+          ...yr,
+          students: yr.students.filter((st) => !st.isExample),
+          attendance: nextAttendance,
+          tasks: yr.tasks
+            .filter((t) => !(t.id === 'ex_task_espanol' && yr.students.every((s) => s.isExample)))
+            .map((t) => {
+              const nextStatuses = { ...t.statuses };
+              exampleIds.forEach((id) => delete nextStatuses[id]);
+              return { ...t, statuses: nextStatuses };
+            }),
+        };
+      })
+    );
+    showToast('Alumnos de ejemplo borrados');
+  };
+
+  const handleLoadExamples = () => {
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => {
+        const examples = buildExampleStudents(yr.classroomName, yr.year);
+        const existingIds = new Set(yr.students.map((s) => s.id));
+        const toAdd = examples.filter((ex) => !existingIds.has(ex.id));
+        const nextStudents = [...yr.students, ...toAdd];
+        const nextTasks = yr.tasks.length === 0 ? [buildExampleTask(nextStudents)] : yr.tasks;
+        return {
+          ...yr,
+          students: nextStudents,
+          tasks: nextTasks,
+        };
+      })
+    );
+    showToast('Alumnos de ejemplo cargados');
   };
 
   const handleAddComment = (
@@ -303,26 +435,28 @@ export default function App() {
       id: createId('cm'),
       createdAt: new Date().toISOString(),
     };
-    setData((prev) => ({
-      ...prev,
-      students: prev.students.map((st) =>
-        st.id === studentId
-          ? { ...st, comments: [created, ...st.comments] }
-          : st
-      ),
-    }));
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => ({
+        ...yr,
+        students: yr.students.map((st) =>
+          st.id === studentId ? { ...st, comments: [created, ...st.comments] } : st
+        ),
+      }))
+    );
     showToast('Comentario guardado');
   };
 
   const handleDeleteComment = (studentId: string, commentId: string) => {
-    setData((prev) => ({
-      ...prev,
-      students: prev.students.map((st) =>
-        st.id === studentId
-          ? { ...st, comments: st.comments.filter((c) => c.id !== commentId) }
-          : st
-      ),
-    }));
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => ({
+        ...yr,
+        students: yr.students.map((st) =>
+          st.id === studentId
+            ? { ...st, comments: st.comments.filter((c) => c.id !== commentId) }
+            : st
+        ),
+      }))
+    );
   };
 
   const handleImportScannedStudents = (
@@ -331,41 +465,43 @@ export default function App() {
     groupName: string
   ) => {
     const now = new Date().toISOString();
-    setData((prev) => {
-      const baseIndex = mode === 'replace' ? 0 : prev.students.length;
-      const imported: Student[] = items.map((item, idx) => ({
-        id: createId(`st${idx}`),
-        name: item.name,
-        group: groupName || prev.classroomName,
-        avatar: pickKittenAvatar(baseIndex + idx),
-        comments: item.note
-          ? [
-              {
-                id: createId(`cm${idx}`),
-                text: item.note,
-                category: 'general',
-                createdAt: now,
-              },
-            ]
-          : [],
-        createdAt: now,
-      }));
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => {
+        const baseIndex = mode === 'replace' ? 0 : yr.students.length;
+        const imported: Student[] = items.map((item, idx) => ({
+          id: createId(`st${idx}`),
+          name: item.name,
+          group: groupName || yr.classroomName,
+          avatar: pickKittenAvatar(baseIndex + idx),
+          comments: item.note
+            ? [
+                {
+                  id: createId(`cm${idx}`),
+                  text: item.note,
+                  category: 'general',
+                  createdAt: now,
+                },
+              ]
+            : [],
+          createdAt: now,
+        }));
 
-      const nextStudents = mode === 'replace' ? imported : [...prev.students, ...imported];
-      const nextTasks = prev.tasks.map((t) => {
-        const nextStatuses = mode === 'replace' ? {} : { ...t.statuses };
-        imported.forEach((st) => {
-          nextStatuses[st.id] = { status: 'pending' };
+        const nextStudents = mode === 'replace' ? imported : [...yr.students, ...imported];
+        const nextTasks = yr.tasks.map((t) => {
+          const nextStatuses = mode === 'replace' ? {} : { ...t.statuses };
+          imported.forEach((st) => {
+            nextStatuses[st.id] = { status: 'pending' };
+          });
+          return { ...t, statuses: nextStatuses };
         });
-        return { ...t, statuses: nextStatuses };
-      });
 
-      return {
-        ...prev,
-        students: nextStudents,
-        tasks: nextTasks,
-      };
-    });
+        return {
+          ...yr,
+          students: nextStudents,
+          tasks: nextTasks,
+        };
+      })
+    );
     showToast(`${items.length} estudiantes importados desde la foto`);
     setActiveTab('asistencia');
   };
@@ -377,31 +513,37 @@ export default function App() {
     dueDate: string;
     subject: string;
   }) => {
-    const statuses: Record<string, { status: TaskStatus }> = {};
-    data.students.forEach((st) => {
-      statuses[st.id] = { status: 'pending' };
-    });
-    const newTask = {
-      id: createId('task'),
-      title: payload.title,
-      description: payload.description || undefined,
-      dueDate: payload.dueDate,
-      subject: payload.subject,
-      createdAt: new Date().toISOString(),
-      statuses,
-    };
-    setData((prev) => ({
-      ...prev,
-      tasks: [newTask, ...prev.tasks],
-    }));
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => {
+        const statuses: Record<string, { status: TaskStatus }> = {};
+        yr.students.forEach((st) => {
+          statuses[st.id] = { status: 'pending' };
+        });
+        const newTask = {
+          id: createId('task'),
+          title: payload.title,
+          description: payload.description || undefined,
+          dueDate: payload.dueDate,
+          subject: payload.subject,
+          createdAt: new Date().toISOString(),
+          statuses,
+        };
+        return {
+          ...yr,
+          tasks: [newTask, ...yr.tasks],
+        };
+      })
+    );
     showToast('Tarea creada y enlazada a la lista');
   };
 
   const handleDeleteTask = (taskId: string) => {
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.filter((t) => t.id !== taskId),
-    }));
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => ({
+        ...yr,
+        tasks: yr.tasks.filter((t) => t.id !== taskId),
+      }))
+    );
     showToast('Tarea eliminada');
   };
 
@@ -411,20 +553,52 @@ export default function App() {
     status: TaskStatus,
     note?: string
   ) => {
-    setData((prev) => ({
-      ...prev,
-      tasks: prev.tasks.map((t) =>
-        t.id === taskId
-          ? {
-              ...t,
-              statuses: {
-                ...t.statuses,
-                [studentId]: note !== undefined ? { status, note } : { status },
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => ({
+        ...yr,
+        tasks: yr.tasks.map((t) => {
+          if (t.id !== taskId) return t;
+          const current = t.statuses[studentId] || { status: 'pending' as TaskStatus };
+          return {
+            ...t,
+            statuses: {
+              ...t.statuses,
+              [studentId]: {
+                ...current,
+                status,
+                note: note !== undefined ? note : current.note,
               },
-            }
-          : t
-      ),
-    }));
+            },
+          };
+        }),
+      }))
+    );
+  };
+
+  const handleSetTaskStudentGrade = (
+    taskId: string,
+    studentId: string,
+    patch: { grade?: string; gradeComment?: string }
+  ) => {
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => ({
+        ...yr,
+        tasks: yr.tasks.map((t) => {
+          if (t.id !== taskId) return t;
+          const current = t.statuses[studentId] || { status: 'pending' as TaskStatus };
+          return {
+            ...t,
+            statuses: {
+              ...t.statuses,
+              [studentId]: {
+                ...current,
+                ...patch,
+              },
+            },
+          };
+        }),
+      }))
+    );
   };
 
   // --- Planning PDF handlers ---
@@ -448,26 +622,29 @@ export default function App() {
       uploadedAt: new Date().toISOString(),
       hasLocalFile: true,
     };
-    setData((prev) => ({
-      ...prev,
-      plans: [planDoc, ...prev.plans],
-    }));
-    showToast(`«${meta.title}» guardado en tu dispositivo`);
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => ({
+        ...yr,
+        plans: [planDoc, ...yr.plans],
+      }))
+    );
+    showToast(`«${meta.title}» guardado en ${store.activeYear}`);
   };
 
   const handleDeletePlan = async (planId: string) => {
     await deletePlanPdfBlob(planId).catch(() => {});
-    setData((prev) => ({
-      ...prev,
-      plans: prev.plans.filter((p) => p.id !== planId),
-    }));
+    setStore((prev) =>
+      updateActiveYear(prev, (yr) => ({
+        ...yr,
+        plans: yr.plans.filter((p) => p.id !== planId),
+      }))
+    );
     showToast('Planificación eliminada');
   };
 
   const isFramed = previewMode === 'iphone' || previewMode === 'android';
   const isAndroidFrame = previewMode === 'android';
 
-  // The inner mobile application viewport (shared by iPhone, Android, and fullscreen)
   const appViewport = (
     <div
       className="paw-canvas-bg @container relative flex h-full w-full flex-col overflow-hidden text-[var(--text-primary)]"
@@ -476,7 +653,7 @@ export default function App() {
       {/* Animated Splash Screen */}
       {showSplash && (
         <SplashScreen
-          classroomName={data.classroomName}
+          classroomName={`${data.classroomName} · ${store.activeYear}`}
           teacherLabel={hasProfile ? teacherDisplayName : undefined}
           motto={data.profile?.motto}
           onFinish={() => setShowSplash(false)}
@@ -501,7 +678,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Realistic Android Status Bar (punch-hole camera + 5G + battery) */}
+      {/* Realistic Android Status Bar */}
       {previewMode === 'android' && (
         <div
           className="no-print hidden h-9 shrink-0 items-center justify-between px-5 text-[11px] font-semibold text-[var(--text-primary)] sm:flex"
@@ -520,24 +697,36 @@ export default function App() {
         </div>
       )}
 
-      {/* Compact App Top Bar */}
+      {/* Compact App Top Bar with Lifetime Year Switcher */}
       <header
         className="no-print pt-safe shrink-0 border-b border-[var(--border-hairline)] backdrop-blur-md"
         style={{ backgroundColor: 'var(--bg-bar)' }}
       >
         <div
-          className={`mx-auto flex h-12 items-center justify-between gap-2 px-3.5 ${
+          className={`mx-auto flex h-12 items-center justify-between gap-1.5 px-3 ${
             isFramed ? 'max-w-full' : 'max-w-6xl sm:h-14 sm:px-6'
           }`}
         >
-          <button
-            type="button"
-            onClick={() => setActiveTab('asistencia')}
-            aria-label="Ir al inicio de MichiAula"
-            className="shrink-0"
-          >
-            <BrandLogo variant="horizontal" size="sm" />
-          </button>
+          <div className="flex shrink-0 items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setActiveTab('asistencia')}
+              aria-label="Ir al inicio de MichiAula"
+              className="shrink-0"
+            >
+              <BrandLogo variant="horizontal" size="sm" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setYearSheetOpen(true)}
+              aria-label={`Cambiar año escolar (${store.activeYear})`}
+              className="inline-flex h-7 shrink-0 items-center gap-0.5 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-surface)] px-1.5 text-[11px] font-bold tabular-nums text-[var(--accent)] hover:bg-[var(--accent-soft)]"
+            >
+              <span>{store.activeYear}</span>
+              <ChevronDown className="h-3 w-3" />
+            </button>
+          </div>
 
           {!isFramed && (
             <nav className="hidden items-center gap-5 md:flex" aria-label="Navegación principal">
@@ -562,11 +751,10 @@ export default function App() {
           )}
 
           <div className="flex shrink-0 items-center gap-1.5">
-            {/* Profile CTA / Teacher Badge */}
             <button
               type="button"
               onClick={() => setProfileOpen(true)}
-              className="inline-flex h-9 max-w-[140px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-hairline)] bg-[var(--accent-soft)] px-2 text-xs font-semibold text-[var(--text-primary)] hover:opacity-90"
+              className="inline-flex h-9 max-w-[116px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl border border-[var(--border-hairline)] bg-[var(--accent-soft)] px-2 text-[11px] font-semibold text-[var(--text-primary)] hover:opacity-90"
             >
               {hasProfile && data.profile ? (
                 <>
@@ -576,7 +764,7 @@ export default function App() {
               ) : (
                 <>
                   <UserCircle2 className="h-4 w-4 shrink-0 text-[var(--accent)]" />
-                  <span>Crear perfil</span>
+                  <span>Perfil</span>
                 </>
               )}
             </button>
@@ -591,6 +779,7 @@ export default function App() {
             </button>
           </div>
         </div>
+        <PinkThemeHeaderAccent />
       </header>
 
       {/* Scrollable Inner App Canvas */}
@@ -624,6 +813,9 @@ export default function App() {
 
           {activeTab === 'calendario' && (
             <CalendarView
+              activeYear={store.activeYear}
+              teachersDayDate={store.teachersDayDate}
+              onChangeTeachersDay={handleChangeTeachersDay}
               students={data.students}
               attendance={data.attendance}
               tasks={data.tasks}
@@ -646,6 +838,8 @@ export default function App() {
               onBulkAddStudents={handleBulkAddStudents}
               onUpdateStudent={handleUpdateStudent}
               onDeleteStudent={handleDeleteStudent}
+              onClearExamples={handleClearExamples}
+              onLoadExamples={handleLoadExamples}
               onAddComment={handleAddComment}
               onDeleteComment={handleDeleteComment}
               onOpenScan={() => setScanOpen(true)}
@@ -659,13 +853,14 @@ export default function App() {
               onCreateTask={handleCreateTask}
               onDeleteTask={handleDeleteTask}
               onSetTaskStudentStatus={handleSetTaskStudentStatus}
+              onSetTaskStudentGrade={handleSetTaskStudentGrade}
             />
           )}
 
           {activeTab === 'planes' && (
             <PlansView
               plans={data.plans}
-              defaultYear={data.schoolYear}
+              defaultYear={store.activeYear}
               onUploadPlan={handleUploadPlan}
               onDeletePlan={handleDeletePlan}
             />
@@ -676,11 +871,12 @@ export default function App() {
       {/* Bottom Tab Bar */}
       <nav
         aria-label="Navegación inferior"
-        className={`no-print pb-safe shrink-0 border-t border-[var(--border-hairline)] backdrop-blur-md ${
+        className={`no-print pb-safe relative shrink-0 border-t border-[var(--border-hairline)] backdrop-blur-md ${
           isFramed ? '' : 'md:hidden'
         }`}
         style={{ backgroundColor: 'var(--bg-bar)' }}
       >
+        <PinkThemeNavEars />
         <div className="grid h-[58px] grid-cols-5 items-center">
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -704,7 +900,6 @@ export default function App() {
           })}
         </div>
 
-        {/* Bottom gesture bar inside desktop phone mockup */}
         {isFramed && (
           <div className="hidden h-4 items-center justify-center sm:flex" aria-hidden="true">
             <div
@@ -716,13 +911,87 @@ export default function App() {
         )}
       </nav>
 
+      {/* Lifetime School Year Switcher Sheet */}
+      <BottomSheet
+        open={yearSheetOpen}
+        onClose={() => setYearSheetOpen(false)}
+        title="Años escolares"
+        subtitle="Cada año guarda sus alumnos, listas, notas y PDF por separado"
+      >
+        <div className="space-y-4">
+          <div className="grid grid-cols-2 gap-2.5">
+            {sortedYears.map((yr) => {
+              const arc = store.years[yr];
+              const active = store.activeYear === yr;
+              return (
+                <button
+                  key={yr}
+                  type="button"
+                  onClick={() => handleSwitchYear(yr)}
+                  className={`flex flex-col items-start rounded-2xl border p-3.5 text-left transition-all ${
+                    active
+                      ? 'border-[var(--accent)] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]'
+                      : 'border-[var(--border-hairline)] bg-[var(--bg-subtle)]/75 hover:bg-[var(--bg-subtle)]'
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between">
+                    <span className="font-display tabular-nums text-xl font-bold text-[var(--text-primary)]">
+                      {yr}
+                    </span>
+                    <Archive
+                      className={`h-4 w-4 ${active ? 'text-[var(--accent)]' : 'text-[var(--text-muted)]'}`}
+                    />
+                  </div>
+                  <p className="mt-1 tabular-nums text-[11px] text-[var(--text-secondary)]">
+                    {arc.students.length} alum. · {arc.tasks.length} tareas
+                  </p>
+                  <p className="tabular-nums text-[10px] text-[var(--text-muted)]">
+                    {Object.keys(arc.savedLists || {}).length} listas · {arc.plans.length} PDF
+                  </p>
+                </button>
+              );
+            })}
+          </div>
+
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              handleAddYear(newYearInput);
+            }}
+            className="flex items-center gap-2 border-t border-[var(--border-hairline)] pt-3"
+          >
+            <input
+              type="number"
+              min="2020"
+              max="2100"
+              value={newYearInput}
+              onChange={(e) => setNewYearInput(e.target.value)}
+              placeholder="Nuevo año (ej. 2031)"
+              className="min-h-[44px] flex-1 rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-canvas)] px-3.5 text-sm tabular-nums text-[var(--text-primary)]"
+            />
+            <button
+              type="submit"
+              disabled={!/^\d{4}$/.test(newYearInput.trim())}
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-2xl bg-[var(--accent)] px-4 text-xs font-semibold text-[var(--accent-fg)] disabled:opacity-45"
+            >
+              <Plus className="h-4 w-4" />
+              <span>Agregar</span>
+            </button>
+          </form>
+
+          <p className="rounded-2xl bg-[var(--bg-subtle)] px-3.5 py-2.5 text-center text-[11px] text-[var(--text-secondary)]">
+            Tus años anteriores nunca se borran. Puedes volver a consultar 2027, 2028, 2029 o 2030 cuando quieras.
+          </p>
+        </div>
+      </BottomSheet>
+
       {/* Create / Edit Teacher Profile Sheet */}
       <ProfileModal
         open={profileOpen}
         onClose={() => setProfileOpen(false)}
         profile={data.profile}
         classroomName={data.classroomName}
-        schoolYear={data.schoolYear}
+        schoolYear={store.activeYear}
         onSave={handleSaveProfile}
       />
 
@@ -739,60 +1008,89 @@ export default function App() {
         open={toolsOpen}
         onClose={() => setToolsOpen(false)}
         title="Herramientas y temas"
-        subtitle={hasProfile ? teacherDisplayName : data.classroomName}
+        subtitle={`${hasProfile ? teacherDisplayName : data.classroomName} · ${store.activeYear}`}
         fullScreenMobile
         maxWidthClass="sm:max-w-3xl"
       >
         <ToolsView
+          store={store}
           data={data}
           theme={theme}
           onChangeTheme={setTheme}
+          onSwitchYear={handleSwitchYear}
+          onAddYear={handleAddYear}
           onUpdateClassroomMeta={(patch) =>
-            setData((prev) => ({ ...prev, ...patch }))
+            setStore((prev) => {
+              const nextTeacher = patch.teacherName !== undefined ? patch.teacherName : prev.teacherName;
+              const nextYear = patch.schoolYear && /^\d{4}$/.test(patch.schoolYear) ? patch.schoolYear : prev.activeYear;
+              const currentYr = prev.years[nextYear] || createEmptyYearArchive(nextYear, data.classroomName);
+              return {
+                ...prev,
+                teacherName: nextTeacher,
+                activeYear: nextYear,
+                years: {
+                  ...prev.years,
+                  [nextYear]: {
+                    ...currentYr,
+                    classroomName: patch.classroomName !== undefined ? patch.classroomName : currentYr.classroomName,
+                  },
+                },
+              };
+            })
           }
           onAddSchedule={(block) =>
-            setData((prev) => ({
-              ...prev,
-              schedule: [...prev.schedule, { ...block, id: createId('sch') }],
-            }))
+            setStore((prev) =>
+              updateActiveYear(prev, (yr) => ({
+                ...yr,
+                schedule: [...yr.schedule, { ...block, id: createId('sch') }],
+              }))
+            )
           }
           onDeleteSchedule={(id) =>
-            setData((prev) => ({
-              ...prev,
-              schedule: prev.schedule.filter((b) => b.id !== id),
-            }))
+            setStore((prev) =>
+              updateActiveYear(prev, (yr) => ({
+                ...yr,
+                schedule: yr.schedule.filter((b) => b.id !== id),
+              }))
+            )
           }
           onAddNote={(note) =>
-            setData((prev) => ({
-              ...prev,
-              notes: [
-                { ...note, id: createId('note'), updatedAt: new Date().toISOString() },
-                ...prev.notes,
-              ],
-            }))
+            setStore((prev) =>
+              updateActiveYear(prev, (yr) => ({
+                ...yr,
+                notes: [
+                  { ...note, id: createId('note'), updatedAt: new Date().toISOString() },
+                  ...yr.notes,
+                ],
+              }))
+            )
           }
           onDeleteNote={(id) =>
-            setData((prev) => ({
-              ...prev,
-              notes: prev.notes.filter((n) => n.id !== id),
-            }))
+            setStore((prev) =>
+              updateActiveYear(prev, (yr) => ({
+                ...yr,
+                notes: yr.notes.filter((n) => n.id !== id),
+              }))
+            )
           }
-          onImportBackup={(imported) => {
-            setData({
-              classroomName: imported.classroomName || 'Sala Gatitos',
-              teacherName: imported.teacherName || 'Maestra',
-              schoolYear: imported.schoolYear || '2027',
-              profile: imported.profile,
-              students: imported.students || [],
-              attendance: imported.attendance || {},
-              savedLists: imported.savedLists || {},
-              tasks: imported.tasks || [],
-              plans: imported.plans || [],
-              events: imported.events || [],
-              schedule: imported.schedule || [],
-              notes: imported.notes || [],
-            });
-          }}
+          onImportFullStore={(importedStore) => setStore(importedStore)}
+          onImportBackup={(imported) =>
+            setStore((prev) =>
+              updateActiveYear(prev, () => ({
+                year: prev.activeYear,
+                classroomName: imported.classroomName || 'Sala Gatitos',
+                students: imported.students || [],
+                attendance: imported.attendance || {},
+                savedLists: imported.savedLists || {},
+                tasks: imported.tasks || [],
+                plans: imported.plans || [],
+                events: imported.events || [],
+                schedule: imported.schedule || [],
+                notes: imported.notes || [],
+                createdAt: new Date().toISOString(),
+              }))
+            )
+          }
           onReplaySplash={() => {
             setToolsOpen(false);
             setShowSplash(true);
@@ -880,10 +1178,8 @@ export default function App() {
 
       {isFramed ? (
         <>
-          {/* Real mobile phones (< sm): edge-to-edge native viewport */}
           <div className="h-dvh w-full sm:hidden">{appViewport}</div>
 
-          {/* Desktop/tablet (>= sm): Realistic iPhone or Android mockup */}
           <div className="relative hidden sm:block">
             {previewMode === 'iphone' ? (
               <>
