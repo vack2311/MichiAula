@@ -10,7 +10,7 @@
   </p>
 
   <p>
-    <a href="https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app"><img src="https://img.shields.io/badge/Descargar%20aquí-MichiApp-c95d7a?style=for-the-badge" alt="Descargar aquí MichiApp" /></a>
+    <a href="https://ai.studio/apps/5ba0de47-6ad0-4920-aef5-bc90b218b767"><img src="https://img.shields.io/badge/Descargar%20aquí-MichiApp-c95d7a?style=for-the-badge" alt="Descargar aquí MichiApp" /></a>
   </p>
 
   <p>
@@ -35,19 +35,19 @@
 
 Pulsa el enlace para abrir e instalar **MichiApp** en tu celular (no necesitas App Store ni Play Store):
 
-- **[Descargar aquí MichiApp](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app)**
+- **[Descargar aquí MichiApp](https://ai.studio/apps/5ba0de47-6ad0-4920-aef5-bc90b218b767)**
 
 Funciona en pantalla completa, con el ícono del gatito en tu inicio, y guarda tus datos y planificaciones PDF en el teléfono para usarlos **sin internet**.
 
 ### Descargar para iPhone
 
-1. Toca **[Descargar aquí MichiApp](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app)** y ábrelo en **Safari**.
+1. Toca **[Descargar aquí MichiApp](https://ai.studio/apps/5ba0de47-6ad0-4920-aef5-bc90b218b767)** y ábrelo en **Safari**.
 2. Toca el botón **Compartir** en la barra inferior (cuadrado con flecha hacia arriba).
 3. Elige **Agregar a la pantalla de inicio** y confirma con **Agregar**.
 
 ### Descargar para Android
 
-1. Toca **[Descargar aquí MichiApp](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app)** y ábrelo en **Google Chrome**.
+1. Toca **[Descargar aquí MichiApp](https://ai.studio/apps/5ba0de47-6ad0-4920-aef5-bc90b218b767)** y ábrelo en **Google Chrome**.
 2. Toca el menú de los tres puntos (**⋮**) arriba a la derecha.
 3. Elige **Instalar aplicación** (o **Agregar a la pantalla principal**) y confirma con **Instalar**.
 
