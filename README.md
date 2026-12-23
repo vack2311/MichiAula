@@ -10,7 +10,7 @@
   </p>
 
   <p>
-    <img src="https://img.shields.io/badge/Versión-Web%20para%20PC-c95d7a?style=for-the-badge" alt="Versión web para PC" />
+    <a href="https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app"><img src="https://img.shields.io/badge/Abrir%20MichiAula-Página%20web-c95d7a?style=for-the-badge" alt="Abrir MichiAula" /></a>
     &nbsp;
     <a href="#version-android-apk"><img src="https://img.shields.io/badge/Espacio%20APK-Android-347a54?style=for-the-badge&logo=android&logoColor=white" alt="Espacio APK para Android" /></a>
   </p>
@@ -28,6 +28,12 @@
   <img src="src/assets/images/kitten_hero_banner_1797967468324.jpg" alt="Ilustración del aula de MichiAula con gatitos de colores" width="760" />
 
 </div>
+
+---
+
+## Abrir la página web
+
+- **[Abrir MichiAula aquí](https://ais-pre-lkqrednsiz3gb5jvrrqxxr-609514649765.us-west1.run.app)**
 
 ---
 
